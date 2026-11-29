@@ -9,7 +9,7 @@
 // =============================================================================
 
 const patientModel = require('./patientModel');
-const { GENDER } = require('../../constants');
+const { GENDER, BLOOD_GROUPS } = require('../../constants');
 
 // Helper function: Calculate age in full years from date of birth
 const calculateAge = (dateOfBirthString) => {
@@ -41,13 +41,14 @@ const getPatientById = async (id) => {
   return patient;
 };
 
-// Retrieve a patient by their National Identity Card (NIC) number
+// Retrieve a patient by their own NIC or guardian NIC number
 const getPatientByNIC = async (nic) => {
-  if (!nic || !nic.trim()) {
+  if (!nic || typeof nic !== 'string' || !nic.trim()) {
     throw new Error('NIC number is required');
   }
 
-  const patient = await patientModel.findPatientByNIC(nic.trim());
+  // Match either patientNIC or guardianNIC so minors can also be looked up
+  const patient = await patientModel.findPatientByAnyNIC(nic.trim());
   if (!patient) {
     throw new Error('No patient found with this NIC');
   }
@@ -72,7 +73,12 @@ const getPatientHistory = async (id) => {
 };
 
 // Register a new patient in the hospital directory
-const registerPatient = async (patientData, userId) => {
+// Helper function: Validate and normalize incoming patient form fields for create and update
+const validateAndNormalizePatientData = (patientData, defaultBloodGroup = 'Unknown') => {
+  if (!patientData || typeof patientData !== 'object') {
+    throw new Error('Patient data is required');
+  }
+
   const {
     fullName,
     dateOfBirth,
@@ -85,27 +91,59 @@ const registerPatient = async (patientData, userId) => {
     bloodGroup
   } = patientData;
 
-  // Step 1: Validate mandatory core fields
-  if (!fullName || !fullName.trim()) {
+  // Validate mandatory core string fields
+  if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
     throw new Error('Patient full name is required');
   }
 
-  if (!dateOfBirth) {
+  if (!dateOfBirth || typeof dateOfBirth !== 'string' || !dateOfBirth.trim()) {
     throw new Error('Date of birth is required');
   }
 
-  if (!gender || !GENDER.includes(gender)) {
+  const parsedDate = new Date(dateOfBirth);
+  if (Number.isNaN(parsedDate.getTime())) {
+    throw new Error('Invalid dateOfBirth format');
+  }
+
+  if (parsedDate.getTime() > Date.now() + 86400000) {
+    throw new Error('Invalid dateOfBirth: date cannot be in the future');
+  }
+
+  if (!gender || typeof gender !== 'string' || !GENDER.includes(gender)) {
     throw new Error(`Invalid gender. Allowed values: ${GENDER.join(', ')}`);
   }
 
-  // Step 2: Determine if patient is a minor (under 16 years old)
+  // Validate optional text fields are strings when supplied
+  const optionalTextFields = [
+    ['patientNIC', patientNIC],
+    ['guardianName', guardianName],
+    ['guardianNIC', guardianNIC],
+    ['contactNumber', contactNumber],
+    ['address', address]
+  ];
+  for (let i = 0; i < optionalTextFields.length; i++) {
+    const [fieldName, fieldValue] = optionalTextFields[i];
+    if (fieldValue !== undefined && fieldValue !== null && typeof fieldValue !== 'string') {
+      throw new Error(`Invalid ${fieldName}: expected text`);
+    }
+  }
+
+  // Validate blood group against the confirmed enum list if provided
+  let normalizedBloodGroup = defaultBloodGroup;
+  if (bloodGroup !== undefined && bloodGroup !== null && bloodGroup !== '') {
+    if (typeof bloodGroup !== 'string' || !BLOOD_GROUPS.includes(bloodGroup)) {
+      throw new Error(`Invalid bloodGroup. Allowed values: ${BLOOD_GROUPS.join(', ')}`);
+    }
+    normalizedBloodGroup = bloodGroup;
+  }
+
+  // Determine whether the patient is a minor (under 16 years old)
   const age = calculateAge(dateOfBirth);
   const isMinor = age < 16;
 
-  // Step 3: Validate NIC requirements based on minor status
-  let cleanNIC = patientNIC ? patientNIC.trim() : null;
-  let cleanGuardianName = guardianName ? guardianName.trim() : null;
-  let cleanGuardianNIC = guardianNIC ? guardianNIC.trim() : null;
+  const cleanNIC = patientNIC && patientNIC.trim() ? patientNIC.trim() : null;
+  const cleanGuardianName = guardianName && guardianName.trim() ? guardianName.trim() : null;
+  const cleanGuardianNIC = guardianNIC && guardianNIC.trim() ? guardianNIC.trim() : null;
 
   if (isMinor) {
     // For children under 16: guardian details are compulsory
@@ -117,31 +155,41 @@ const registerPatient = async (patientData, userId) => {
     if (!cleanNIC) {
       throw new Error('Patient NIC is required for patients 16 years of age or older');
     }
-
-    // Check if an existing patient already has this NIC
-    const existingPatient = await patientModel.findPatientByNIC(cleanNIC);
-    if (existingPatient) {
-      const error = new Error(`A patient is already registered with NIC '${cleanNIC}' (${existingPatient.fullName})`);
-      error.existingPatient = existingPatient;
-      throw error;
-    }
   }
 
-  // Step 4: Insert the new patient into the database
-  const insertData = {
+  return {
     fullName: fullName.trim(),
-    dateOfBirth,
+    dateOfBirth: dateOfBirth.trim().slice(0, 10),
     gender,
     patientNIC: cleanNIC,
     isMinor,
     guardianName: cleanGuardianName,
     guardianNIC: cleanGuardianNIC,
-    contactNumber: contactNumber ? contactNumber.trim() : null,
-    address: address ? address.trim() : null,
-    bloodGroup: bloodGroup || 'Unknown'
+    contactNumber: contactNumber && contactNumber.trim() ? contactNumber.trim() : null,
+    address: address && address.trim() ? address.trim() : null,
+    bloodGroup: normalizedBloodGroup
   };
+};
 
-  const newPatientId = await patientModel.createPatient(insertData, userId);
+// Register a new patient with validation
+const registerPatient = async (patientData, userId) => {
+  // Step 1: Validate and normalize all patient fields
+  const normalizedData = validateAndNormalizePatientData(patientData, 'Unknown');
+
+  // Step 2: Check NIC uniqueness whenever patientNIC is provided (adults or minors)
+  if (normalizedData.patientNIC) {
+    const existingPatient = await patientModel.findPatientByNIC(normalizedData.patientNIC);
+    if (existingPatient) {
+      const error = new Error(
+        `A patient is already registered with NIC '${normalizedData.patientNIC}' (${existingPatient.fullName})`
+      );
+      error.existingPatient = existingPatient;
+      throw error;
+    }
+  }
+
+  // Step 3: Insert the new patient into the database
+  const newPatientId = await patientModel.createPatient(normalizedData, userId);
   return await patientModel.findPatientById(newPatientId);
 };
 
@@ -152,69 +200,20 @@ const updatePatient = async (id, patientData, userId) => {
     throw new Error('Patient record not found');
   }
 
-  const {
-    fullName,
-    dateOfBirth,
-    gender,
-    patientNIC,
-    guardianName,
-    guardianNIC,
-    contactNumber,
-    address,
-    bloodGroup
-  } = patientData;
+  const normalizedData = validateAndNormalizePatientData(
+    patientData,
+    existingPatient.bloodGroup || 'Unknown'
+  );
 
-  if (!fullName || !fullName.trim()) {
-    throw new Error('Patient full name is required');
-  }
-
-  if (!dateOfBirth) {
-    throw new Error('Date of birth is required');
-  }
-
-  if (!gender || !GENDER.includes(gender)) {
-    throw new Error(`Invalid gender. Allowed values: ${GENDER.join(', ')}`);
-  }
-
-  const age = calculateAge(dateOfBirth);
-  const isMinor = age < 16;
-
-  let cleanNIC = patientNIC ? patientNIC.trim() : null;
-  let cleanGuardianName = guardianName ? guardianName.trim() : null;
-  let cleanGuardianNIC = guardianNIC ? guardianNIC.trim() : null;
-
-  if (isMinor) {
-    if (!cleanGuardianName || !cleanGuardianNIC) {
-      throw new Error('Guardian Name and Guardian NIC are required for patients under 16 years of age');
-    }
-  } else {
-    if (!cleanNIC) {
-      throw new Error('Patient NIC is required for patients 16 years of age or older');
-    }
-
-    // If NIC changed, ensure it's not taken by another patient
-    if (cleanNIC !== existingPatient.patientNIC) {
-      const duplicate = await patientModel.findPatientByNIC(cleanNIC);
-      if (duplicate && duplicate.id !== parseInt(id, 10)) {
-        throw new Error(`A patient is already registered with NIC '${cleanNIC}'`);
-      }
+  // If patientNIC changed (or was added), ensure it does not belong to another patient
+  if (normalizedData.patientNIC && normalizedData.patientNIC !== existingPatient.patientNIC) {
+    const duplicate = await patientModel.findPatientByNIC(normalizedData.patientNIC);
+    if (duplicate && duplicate.id !== parseInt(id, 10)) {
+      throw new Error(`A patient is already registered with NIC '${normalizedData.patientNIC}'`);
     }
   }
 
-  const updateData = {
-    fullName: fullName.trim(),
-    dateOfBirth,
-    gender,
-    patientNIC: cleanNIC,
-    isMinor,
-    guardianName: cleanGuardianName,
-    guardianNIC: cleanGuardianNIC,
-    contactNumber: contactNumber ? contactNumber.trim() : null,
-    address: address ? address.trim() : null,
-    bloodGroup: bloodGroup || existingPatient.bloodGroup || 'Unknown'
-  };
-
-  await patientModel.updatePatient(id, updateData, userId);
+  await patientModel.updatePatient(id, normalizedData, userId);
   return await patientModel.findPatientById(id);
 };
 

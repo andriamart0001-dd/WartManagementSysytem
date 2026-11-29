@@ -122,11 +122,12 @@ const UserManagementPage = () => {
   // RENDER HELPERS
   // ===========================================================================
   const getRoleBadge = (role) => {
-    switch(role) {
+    switch (role) {
       case ROLES.ADMIN: return <span className="role-badge badge-admin">Admin</span>;
       case ROLES.WARD_ADMIN: return <span className="role-badge badge-ward-admin">Ward Admin</span>;
-      case ROLES.STAFF: return <span className="role-badge badge-staff">Staff</span>;
-      case ROLES.DOCTOR: return <span className="role-badge badge-doctor">Doctor</span>;
+      case ROLES.ADMISSION_DOCTOR: return <span className="role-badge badge-doctor">Admission Doctor</span>;
+      case ROLES.NURSE: return <span className="role-badge badge-staff">Staff Nurse</span>;
+      case ROLES.DOCTOR: return <span className="role-badge badge-doctor">Medical Doctor</span>;
       default: return <span className="role-badge badge-default">{role}</span>;
     }
   };
@@ -159,7 +160,7 @@ const UserManagementPage = () => {
                 <td>{u.email}</td>
                 <td>{getRoleBadge(u.role)}</td>
                 <td>
-                  <StatusBadge status={isActive ? 'Available' : 'Discharged'} />
+                  <StatusBadge status={isActive ? 'Active' : 'Inactive'} />
                 </td>
                 <td>
                     <div className="table-actions">

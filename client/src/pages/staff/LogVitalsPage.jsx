@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { ROLE_DASHBOARDS } from '../../constants';
 import FormField from '../../components/ui/FormField';
 import FormPageLayout from '../../components/ui/FormPageLayout';
 
@@ -16,7 +18,11 @@ import FormPageLayout from '../../components/ui/FormPageLayout';
 const LogVitalsPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
   const { addToast } = useToast();
+
+  // Send each role back to its own dashboard instead of hardcoded /staff
+  const defaultDashboard = ROLE_DASHBOARDS[user?.role] || '/staff';
 
   const preselectedAdmissionId = searchParams.get('admissionId') || '';
 
@@ -62,7 +68,11 @@ const LogVitalsPage = () => {
       return;
     }
 
-    if (!formData.temperature && !formData.bloodPressure && !formData.pulse) {
+    const hasTemperature = formData.temperature !== '' && formData.temperature !== null;
+    const hasBloodPressure = formData.bloodPressure.trim() !== '';
+    const hasPulse = formData.pulse !== '' && formData.pulse !== null;
+
+    if (!hasTemperature && !hasBloodPressure && !hasPulse) {
       setError('Please provide at least one vital sign measurement.');
       return;
     }
@@ -72,14 +82,14 @@ const LogVitalsPage = () => {
 
     try {
       const payload = {
-        temperature: formData.temperature ? parseFloat(formData.temperature) : null,
-        bloodPressure: formData.bloodPressure || null,
-        pulse: formData.pulse ? parseInt(formData.pulse, 10) : null
+        temperature: hasTemperature ? parseFloat(formData.temperature) : null,
+        bloodPressure: hasBloodPressure ? formData.bloodPressure.trim() : null,
+        pulse: hasPulse ? parseInt(formData.pulse, 10) : null
       };
 
       await axiosInstance.post(`/admissions/${formData.admissionId}/vitals`, payload);
       addToast('Vitals logged successfully', 'success');
-      navigate('/staff');
+      navigate(defaultDashboard);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to log vitals');
@@ -98,7 +108,7 @@ const LogVitalsPage = () => {
       title="Log Patient Vitals"
       subtitle="Record temperature, blood pressure, and pulse for an admitted patient."
       icon="🩸"
-      backTo="/staff"
+      backTo={defaultDashboard}
       backLabel="Back to Dashboard"
     >
       <form onSubmit={handleSubmit}>
@@ -137,7 +147,11 @@ const LogVitalsPage = () => {
               label="Temperature (°C)" 
               value={formData.temperature} 
               onChange={handleChange} 
-              disabled={isSubmitting} 
+              disabled={isSubmitting}
+              step="0.1"
+              min="25"
+              max="45"
+              placeholder="e.g. 37.5"
             />
           </div>
           <div style={{ flex: 1 }}>
@@ -147,7 +161,10 @@ const LogVitalsPage = () => {
               label="Pulse (bpm)" 
               value={formData.pulse} 
               onChange={handleChange} 
-              disabled={isSubmitting} 
+              disabled={isSubmitting}
+              min="0"
+              max="300"
+              placeholder="e.g. 72"
             />
           </div>
         </div>
@@ -156,7 +173,7 @@ const LogVitalsPage = () => {
           <button 
             type="button" 
             className="cancelBtn no-bg" 
-            onClick={() => navigate('/staff')} 
+            onClick={() => navigate(defaultDashboard)} 
             disabled={isSubmitting} 
             style={{ padding: '10px 16px', cursor: 'pointer', border: '1px solid #cbd5e1', borderRadius: '8px' }}
           >

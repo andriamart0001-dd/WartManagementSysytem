@@ -89,6 +89,10 @@ const TransferHistoryPage = () => {
           : (Array.isArray(hospitalsRes.value.data) ? hospitalsRes.value.data : []);
         setHospitalsList(hospitals);
       }
+
+      if (internalRes.status === 'rejected' || externalRes.status === 'rejected') {
+        addToast('Some transfer records could not be loaded', 'error');
+      }
     } catch (error) {
       console.error('Error fetching transfer records:', error);
       addToast('Failed to load transfer history', 'error');

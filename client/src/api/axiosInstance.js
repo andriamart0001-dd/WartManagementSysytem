@@ -39,4 +39,26 @@ axiosInstance.interceptors.request.use(
   }
 );
 
+// Response Interceptor: Redirect to login cleanly if an existing JWT session expires (401)
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const requestUrl = error.config?.url || '';
+    const isLoginRequest = requestUrl.includes('/auth/login');
+
+    if (error.response && error.response.status === 401 && !isLoginRequest) {
+      // Clear saved session tokens so ProtectedRoute redirects cleanly
+      localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.USER);
+      sessionStorage.removeItem('force_password_change');
+
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export default axiosInstance;

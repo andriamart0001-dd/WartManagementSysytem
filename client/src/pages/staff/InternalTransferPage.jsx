@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { BED_STATUS, ROLE_DASHBOARDS } from '../../constants';
 import FormField from '../../components/ui/FormField';
 import FormPageLayout from '../../components/ui/FormPageLayout';
 
@@ -16,7 +18,11 @@ import FormPageLayout from '../../components/ui/FormPageLayout';
 const InternalTransferPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
   const { addToast } = useToast();
+
+  // Send each role back to its own dashboard instead of legacy /staff
+  const defaultDashboard = ROLE_DASHBOARDS[user?.role] || '/staff';
 
   const preselectedAdmissionId = searchParams.get('admissionId') || '';
 
@@ -73,7 +79,9 @@ const InternalTransferPage = () => {
         const rawBeds = Array.isArray(res.data.beds) 
           ? res.data.beds 
           : (Array.isArray(res.data) ? res.data : []);
-        const availableBeds = rawBeds.filter(b => b.bedStatus === 'available' || b.status === 'available');
+        const availableBeds = rawBeds.filter(
+          (b) => (b.bedStatus || b.status) === BED_STATUS.AVAILABLE
+        );
         setBeds(availableBeds);
         
         if (availableBeds.length > 0) {
@@ -96,7 +104,7 @@ const InternalTransferPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.admissionId || !formData.toWardId || !formData.reason) {
+    if (!formData.admissionId || !formData.toWardId || !formData.reason.trim()) {
       setError('Please select a patient, target ward, and provide a reason.');
       return;
     }
@@ -105,16 +113,17 @@ const InternalTransferPage = () => {
     setError('');
 
     try {
+      // Backend expects transferReason key and optional toBedId
       const payload = {
         admissionId: parseInt(formData.admissionId, 10),
         toWardId: parseInt(formData.toWardId, 10),
         toBedId: formData.toBedId ? parseInt(formData.toBedId, 10) : null,
-        reason: formData.reason
+        transferReason: formData.reason.trim()
       };
 
       await axiosInstance.post('/transfers/internal', payload);
       addToast('Internal transfer complete', 'success');
-      navigate('/staff');
+      navigate(defaultDashboard);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to transfer patient');
@@ -128,14 +137,17 @@ const InternalTransferPage = () => {
     label: `${a.patientName} (Current: ${a.wardName}${a.bedNumber ? ` - Bed ${a.bedNumber}` : ''})` 
   }));
   const wardOptions = wards.map(w => ({ value: w.id.toString(), label: w.wardName || w.name }));
-  const bedOptions = beds.map(b => ({ value: b.id.toString(), label: `Bed ${b.bedNumber}` }));
+  const bedOptions = [
+    { value: '', label: '-- No Bed (Waiting / Pre-Bed Assignment) --' },
+    ...beds.map(b => ({ value: b.id.toString(), label: `Bed ${b.bedNumber}` }))
+  ];
 
   return (
     <FormPageLayout
       title="Internal Ward Transfer"
       subtitle="Transfer an admitted patient to a different ward or bed."
       icon="🔄"
-      backTo="/staff"
+      backTo={defaultDashboard}
       backLabel="Back to Dashboard"
     >
       <form onSubmit={handleSubmit}>
@@ -180,7 +192,9 @@ const InternalTransferPage = () => {
           />
         )}
         {formData.toWardId && beds.length === 0 && (
-          <p style={{ fontSize: '12px', color: 'var(--status-occupied)', marginTop: '-10px' }}>No available beds in this ward.</p>
+          <p style={{ fontSize: '12px', color: '#b45309', marginTop: '-10px' }}>
+            No available beds in this ward. Patient will be transferred without a bed assignment.
+          </p>
         )}
 
         <FormField 
@@ -197,7 +211,7 @@ const InternalTransferPage = () => {
           <button 
             type="button" 
             className="cancelBtn no-bg" 
-            onClick={() => navigate('/staff')} 
+            onClick={() => navigate(defaultDashboard)} 
             disabled={isSubmitting} 
             style={{ padding: '10px 16px', cursor: 'pointer', border: '1px solid #cbd5e1', borderRadius: '8px' }}
           >

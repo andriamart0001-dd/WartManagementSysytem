@@ -26,13 +26,19 @@ const FormField = ({
   value,
   onChange,
   error,
+  helperText,
   required = false,
   options = [],
   disabled = false,
-  placeholder = ''
+  placeholder = '',
+  step,
+  min,
+  max
 }) => {
   // Common classes for all input types
   const inputClass = `form-input ${error ? 'input-error' : ''}`;
+  const safeOptions = Array.isArray(options) ? options : [];
+  const hasEmptyOption = safeOptions.some((opt) => opt.value === '');
 
   return (
     <div className="form-group">
@@ -49,8 +55,10 @@ const FormField = ({
           onChange={onChange}
           disabled={disabled}
         >
-          <option value="" disabled>Select an option...</option>
-          {(Array.isArray(options) ? options : []).map((opt) => (
+          {!hasEmptyOption && (
+            <option value="" disabled>Select an option...</option>
+          )}
+          {safeOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
@@ -77,7 +85,17 @@ const FormField = ({
           onChange={onChange}
           disabled={disabled}
           placeholder={placeholder}
+          step={step}
+          min={min}
+          max={max}
         />
+      )}
+
+      {/* Render Optional Helper Text */}
+      {helperText && !error && (
+        <span style={{ display: 'block', marginTop: '4px', fontSize: '12px', color: 'var(--text-muted)' }}>
+          {helperText}
+        </span>
       )}
 
       {/* Render Error Message */}

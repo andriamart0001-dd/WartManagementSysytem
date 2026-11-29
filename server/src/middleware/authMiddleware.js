@@ -22,17 +22,18 @@
 // Import jsonwebtoken so we can verify the token signature
 const jwt = require('jsonwebtoken');
 
-// Import the ROLES constant so we do not use magic strings
-const { ROLES } = require('../constants');
+// Import database pool and shared constants to verify live user status and ward assignment
+const db = require('../config/db');
+const { ROLES, USER_STATUS } = require('../constants');
 
 // =============================================================================
 // MIDDLEWARE 1: authenticateJWT
 // =============================================================================
 // This function runs before any protected controller.
-// It checks the Authorization header for a Bearer token, verifies it,
-// and if valid, stores the decoded user info in req.user for the next function.
+// It verifies the Bearer token, then checks the live user record in MySQL so
+// deactivated users or changed roles/wards take effect immediately.
 // =============================================================================
-const authenticateJWT = (req, res, next) => {
+const authenticateJWT = async (req, res, next) => {
   // Read the Authorization header — it should look like: "Bearer <token>"
   const authorizationHeader = req.headers['authorization'];
 
@@ -44,7 +45,6 @@ const authenticateJWT = (req, res, next) => {
   }
 
   // The header format is "Bearer <token>", so we split by space to get just the token
-  // Example: "Bearer eyJhbGciOiJ..." → parts[1] = "eyJhbGciOiJ..."
   const parts = authorizationHeader.split(' ');
   const token = parts[1];
 
@@ -55,22 +55,64 @@ const authenticateJWT = (req, res, next) => {
     });
   }
 
+  // Step 1: Verify JWT signature and expiration
+  let decodedPayload;
   try {
-    // Verify the token using our secret key from the .env file.
-    // jwt.verify() will throw an error if the token is expired or tampered with.
-    const decodedPayload = jwt.verify(token, process.env.JWT_SECRET);
-
-    // Attach the decoded user data to req.user so controllers can access it.
-    // The decoded payload will contain: { id, role, fullName }
-    req.user = decodedPayload;
-
-    // Call next() to pass control to the next middleware or controller function
-    next();
-
+    decodedPayload = jwt.verify(token, process.env.JWT_SECRET);
   } catch (error) {
-    // If jwt.verify() fails (expired, bad signature, etc.), tell the client
     return res.status(401).json({
       message: 'Access denied. Your token is invalid or has expired. Please log in again.'
+    });
+  }
+
+  // Step 2: Load current account status, role, and ward assignment from MySQL
+  try {
+    const sql = `
+      SELECT 
+        u.id,
+        u.fullName,
+        u.email,
+        u.role,
+        u.status,
+        uwa.wardId AS assignedWardId,
+        w.wardName AS assignedWardName
+      FROM users u
+      LEFT JOIN user_ward_assignments uwa ON u.id = uwa.userId
+      LEFT JOIN ward w ON uwa.wardId = w.id
+      WHERE u.id = ?
+      LIMIT 1
+    `;
+    const [rows] = await db.query(sql, [decodedPayload.id]);
+
+    if (rows.length === 0) {
+      return res.status(401).json({
+        message: 'Access denied. User account no longer exists.'
+      });
+    }
+
+    const userRecord = rows[0];
+
+    if (userRecord.status !== USER_STATUS.ACTIVE) {
+      return res.status(403).json({
+        message: 'Your account has been deactivated. Please contact an administrator.'
+      });
+    }
+
+    // Attach fresh user profile info to req.user for downstream guards and controllers
+    req.user = {
+      id: userRecord.id,
+      fullName: userRecord.fullName,
+      email: userRecord.email,
+      role: userRecord.role,
+      assignedWardId: userRecord.assignedWardId || null,
+      assignedWardName: userRecord.assignedWardName || null
+    };
+
+    return next();
+  } catch (dbError) {
+    console.error('Auth middleware database lookup error:', dbError);
+    return res.status(500).json({
+      message: 'Internal authentication error while verifying user session.'
     });
   }
 };

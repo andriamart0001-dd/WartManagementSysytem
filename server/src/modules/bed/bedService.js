@@ -18,13 +18,13 @@ const getBedById = async (id) => {
 const createBed = async (bedData, userId) => {
   const { wardId, bedNumber, sectionId } = bedData;
 
-  if (!wardId || !bedNumber) {
+  if (!wardId || typeof bedNumber !== 'string' || !bedNumber.trim()) {
     throw new Error('wardId and bedNumber are required');
   }
 
   const newId = await bedModel.transactionCreateBed(
     wardId, 
-    bedNumber, 
+    bedNumber.trim(), 
     BED_STATUS.AVAILABLE, 
     sectionId || null, 
     userId
@@ -41,10 +41,7 @@ const updateBedStatus = async (id, status, userId) => {
     throw new Error(`Invalid status. Allowed: ${Object.values(BED_STATUS).join(', ')}`);
   }
 
-  const affectedRows = await bedModel.updateBedStatusById(id, status, userId);
-  if (affectedRows === 0) {
-    throw new Error('Bed not found');
-  }
+  await bedModel.transactionUpdateBedStatus(id, status, userId);
 
   return await bedModel.findBedById(id);
 };
@@ -52,7 +49,7 @@ const updateBedStatus = async (id, status, userId) => {
 const updateBed = async (id, bedData, userId) => {
   const { wardId, bedNumber, bedStatus, sectionId } = bedData;
 
-  if (!wardId || !bedNumber || !bedStatus) {
+  if (!wardId || typeof bedNumber !== 'string' || !bedNumber.trim() || !bedStatus) {
     throw new Error('wardId, bedNumber, and bedStatus are required');
   }
 
@@ -60,12 +57,22 @@ const updateBed = async (id, bedData, userId) => {
     throw new Error(`Invalid status. Allowed: ${Object.values(BED_STATUS).join(', ')}`);
   }
 
+  // Keep existing sectionId if sectionId was omitted from request payload
+  const existingBed = await bedModel.findBedById(id);
+  if (!existingBed) {
+    throw new Error('Bed not found');
+  }
+
+  const resolvedSectionId = sectionId !== undefined
+    ? (sectionId || null)
+    : existingBed.sectionId;
+
   await bedModel.transactionUpdateBed(
     id, 
     wardId, 
-    bedNumber, 
+    bedNumber.trim(), 
     bedStatus, 
-    sectionId !== undefined ? sectionId : null, 
+    resolvedSectionId, 
     userId
   );
   return await bedModel.findBedById(id);

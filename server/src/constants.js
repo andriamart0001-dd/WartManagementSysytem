@@ -48,6 +48,9 @@ const ADMISSION_STATUS = {
 
 const GENDER = ['male', 'female', 'other'];
 
+// Blood group ENUM values matching schema.sql
+const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
+
 // Equipment status constants
 const EQUIPMENT_STATUS = {
   AVAILABLE: 'available',
@@ -82,6 +85,7 @@ module.exports = {
   BED_STATUS,
   ADMISSION_STATUS,
   GENDER,
+  BLOOD_GROUPS,
   EQUIPMENT_STATUS,
   ALERT_TYPES,
   REQUEST_STATUS,

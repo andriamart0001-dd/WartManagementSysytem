@@ -818,3 +818,1188 @@ button {
     gap: 12px;
   }
 }
+
+
+/* -----------------------------------------------------------------------------
+   8. TOPBAR NOTIFICATION BELL
+   ----------------------------------------------------------------------------- */
+.topbar-notification-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  border: 1px solid var(--border);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all var(--transition-speed);
+  padding: 0;
+}
+
+.topbar-notification-btn:hover {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.topbar-notification-btn.has-alerts {
+  border-color: #fca5a5;
+  background-color: #fef2f2;
+}
+
+.topbar-notification-btn.has-alerts:hover {
+  background-color: #fee2e2;
+}
+
+.topbar-notification-btn .bell-emoji {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.topbar-notification-btn.has-alerts .bell-emoji {
+  animation: bell-ring 2.5s ease-in-out infinite;
+  display: inline-block;
+}
+
+.bell-badge-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background-color: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  5% { transform: rotate(14deg); }
+  10% { transform: rotate(-14deg); }
+  15% { transform: rotate(10deg); }
+  20% { transform: rotate(-10deg); }
+  25% { transform: rotate(6deg); }
+  30% { transform: rotate(-6deg); }
+  35% { transform: rotate(0deg); }
+}
+
+
+/* -----------------------------------------------------------------------------
+   7. DASHBOARD UI ENHANCEMENTS (BEGINNER / STUDENT FRIENDLY)
+   ----------------------------------------------------------------------------- */
+.card-description-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Welcome Strip Banner */
+.dashboard-welcome-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid var(--primary);
+  border-radius: 10px;
+  padding: 12px 18px;
+  margin-bottom: 24px;
+}
+
+.welcome-strip-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.welcome-strip-avatar {
+  font-size: 22px;
+  width: 42px;
+  height: 42px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.welcome-strip-text h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+}
+
+.welcome-strip-text p {
+  font-size: 12px;
+  color: #64748b;
+  margin: 2px 0 0 0;
+}
+
+.welcome-strip-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #475569;
+}
+
+/* Section Header Dividers */
+.dashboard-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 28px 0 16px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.dashboard-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* Action Group for categorizing dashboard buttons */
+.action-group {
+  margin-bottom: 24px;
+}
+
+.action-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Compact Quick Action Cards Grid */
+.quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.quick-action-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+}
+
+.quick-action-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: #3b82f6;
+}
+
+.quick-action-card.highlight-amber {
+  background-color: #fffbeb;
+  border-color: #f59e0b;
+}
+
+.quick-action-card.highlight-blue {
+  background-color: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.quick-action-card.highlight-red {
+  background-color: #fef2f2;
+  border-color: #ef4444;
+}
+
+.quick-action-icon {
+  font-size: 22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quick-action-card.highlight-amber .quick-action-icon {
+  background-color: #fef3c7;
+}
+
+.quick-action-card.highlight-blue .quick-action-icon {
+  background-color: #dbeafe;
+}
+
+.quick-action-card.highlight-red .quick-action-icon {
+  background-color: #fee2e2;
+}
+
+.quick-action-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-action-content h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-action-content p {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 3px 0 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-counter {
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+.badge-counter.amber {
+  background-color: #d97706;
+}
+
+
+/* -----------------------------------------------------------------------------
+   8. ENHANCED STAT CARDS & DASHBOARD KPI GRID (POLISHED & MODERN)
+   ----------------------------------------------------------------------------- */
+.dashboard-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+/* Base Stat Card */
+.dash-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #3b82f6;
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-decoration: none !important;
+  color: inherit !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  position: relative;
+  overflow: hidden;
+  min-height: 125px;
+  box-sizing: border-box;
+}
+
+/* Disable old absolute overlay */
+.dash-card::before {
+  display: none !important;
+}
+
+.dash-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
+}
+
+.dash-card.is-clickable {
+  cursor: pointer;
+}
+
+.dash-card.is-clickable:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 16px rgba(59, 130, 246, 0.12);
+}
+
+/* Card Header (Title on left, icon on right) */
+.dash-card .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  gap: 8px;
+}
+
+.dash-card .card-header h3 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-card .card-icon {
+  font-size: 18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.dash-card:hover .card-icon {
+  transform: scale(1.05);
+}
+
+/* Card Big Number */
+.dash-card .card-number {
+  font-size: 32px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.1;
+  margin: 6px 0 10px 0;
+}
+
+/* Card Footer & Description */
+.dash-card .card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed #f1f5f9;
+}
+
+.dash-card .card-description-sub {
+  font-size: 12px;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.dash-card .card-link-arrow {
+  font-size: 14px;
+  color: #94a3b8;
+  font-weight: 700;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.dash-card.is-clickable:hover .card-link-arrow {
+  transform: translateX(3px);
+  color: #2563eb;
+}
+
+/* Anchor tag overrides */
+a.dash-card, a.dash-card:visited, a.dash-card:hover, a.dash-card:active {
+  text-decoration: none !important;
+  color: inherit !important;
+}
+
+/* Card Type Variants */
+.dash-card.card-available {
+  border-left-color: #10b981;
+}
+.dash-card.card-available .card-icon {
+  background-color: #d1fae5;
+}
+
+.dash-card.card-occupied {
+  border-left-color: #3b82f6;
+}
+.dash-card.card-occupied .card-icon {
+  background-color: #dbeafe;
+}
+
+.dash-card.card-maintenance {
+  border-left-color: #f59e0b;
+}
+.dash-card.card-maintenance .card-icon {
+  background-color: #fef3c7;
+}
+
+.dash-card.card-shortage {
+  border-left-color: #ef4444;
+}
+.dash-card.card-shortage .card-icon {
+  background-color: #fee2e2;
+}
+
+/* Active Alert State (Shortages / Thresholds exceeded) */
+.dash-card.card-shortage.has-alert {
+  background-color: #fffbfb;
+  border-color: #fca5a5;
+  border-left-color: #dc2626;
+  border-left-width: 5px;
+}
+.dash-card.card-shortage.has-alert .card-number {
+  color: #b91c1c;
+}
+.dash-card.card-shortage.has-alert .card-description-sub {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.dash-card.card-shortage.has-alert .card-icon {
+  background-color: #fee2e2;
+  animation: pulse-border 1.5s infinite;
+}
+
+/* Maintenance Active State */
+.dash-card.card-maintenance.has-alert {
+  background-color: #fffdf5;
+  border-color: #fcd34d;
+  border-left-color: #d97706;
+  border-left-width: 5px;
+}
+.dash-card.card-maintenance.has-alert .card-number {
+  color: #b45309;
+}
+.dash-card.card-maintenance.has-alert .card-description-sub {
+  color: #b45309;
+  font-weight: 600;
+}
+
+
+/* -----------------------------------------------------------------------------
+   9. BED AVAILABILITY LIVE GRID & FLOOR MAP STYLES (PHASE 1)
+   ----------------------------------------------------------------------------- */
+
+/* Bed KPI Summary Banner */
+.bed-kpi-summary {
+  background-color: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 24px;
+  margin-bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+}
+
+.bed-kpi-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+}
+
+.bed-kpi-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bed-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bed-kpi-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.bed-kpi-occupancy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.occupancy-bar-bg {
+  width: 100%;
+  height: 8px;
+  background-color: #e2e8f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.occupancy-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+/* Bed Filter & View Toolbar */
+.bed-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.bed-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.bed-search-input {
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  min-width: 200px;
+  outline: none;
+  background-color: #ffffff;
+}
+
+.bed-search-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.bed-section-select {
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  background-color: #ffffff;
+  outline: none;
+  cursor: pointer;
+}
+
+.bed-section-select:focus {
+  border-color: #3b82f6;
+}
+
+.bed-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Status Filter Pill Buttons */
+.bed-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bed-status-btn {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.bed-status-btn:hover {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.bed-status-btn.active {
+  background-color: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.bed-status-btn.active.available {
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.bed-status-btn.active.occupied {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.bed-status-btn.active.maintenance {
+  background-color: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+/* View Mode Switcher Toggle */
+.bed-view-toggle {
+  display: flex;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.view-toggle-btn {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  background-color: transparent;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.view-toggle-btn:hover {
+  color: #0f172a;
+  background-color: #f8fafc;
+}
+
+.view-toggle-btn.active {
+  background-color: #0284c7;
+  color: #ffffff;
+}
+
+/* Floor Map Bed Tiles Grid */
+.bed-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.bed-tile {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #3b82f6;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 155px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  position: relative;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.bed-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* Bed Tile Status Variants */
+.bed-tile-available {
+  border-left-color: #10b981;
+  background-color: #fcfdfc;
+}
+
+.bed-tile-available:hover {
+  border-color: #86efac;
+}
+
+.bed-tile-occupied {
+  border-left-color: #ef4444;
+  background-color: #fffdfd;
+}
+
+.bed-tile-occupied:hover {
+  border-color: #fca5a5;
+}
+
+.bed-tile-maintenance {
+  border-left-color: #f59e0b;
+  background-color: #fffdf7;
+}
+
+.bed-tile-maintenance:hover {
+  border-color: #fde68a;
+}
+
+/* Bed Tile Header */
+.bed-tile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bed-tile-number {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bed-tile-section {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  color: #475569;
+  white-space: nowrap;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bed Tile Body */
+.bed-tile-body {
+  margin: 6px 0 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bed-occupant-box {
+  background-color: #fef2f2;
+  border: 1px solid #fee2e2;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-top: 4px;
+}
+
+.bed-occupant-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #991b1b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bed-occupant-sub {
+  font-size: 11px;
+  color: #b91c1c;
+  margin-top: 2px;
+}
+
+.bed-available-msg {
+  font-size: 12px;
+  color: #15803d;
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+.bed-maintenance-msg {
+  font-size: 12px;
+  color: #b45309;
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+/* Bed Tile Footer */
+.bed-tile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+/* Bed Details Modal Popup */
+.bed-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 16px;
+  backdrop-filter: blur(2px);
+}
+
+.bed-modal-dialog {
+  background-color: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  animation: modal-enter 0.2s ease-out;
+}
+
+@keyframes modal-enter {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.bed-modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #f8fafc;
+}
+
+.bed-modal-header h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.bed-modal-close {
+  background: transparent;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: #64748b;
+  padding: 4px;
+}
+
+.bed-modal-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bed-modal-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px dashed #f1f5f9;
+  font-size: 14px;
+}
+
+.bed-modal-row-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.bed-modal-row-value {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+}
+
+.bed-modal-footer {
+  padding: 14px 20px;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+
+/* =============================================================================
+   10. PATIENT MEDICAL HISTORY TIMELINE & PRINT STYLES
+   ============================================================================= */
+
+/* Elements only visible when printing on physical paper or PDF */
+.print-only {
+  display: none !important;
+}
+
+/* Patient History Page Layout Adjustments */
+.patient-history-page {
+  animation: fadeIn 0.25s ease-in-out;
+}
+
+/* Print-specific layout rules (Triggered when user clicks 'Print Record') */
+@media print {
+  /* Hide all interactive navigation, topbar, sidebars, and action buttons */
+  .no-print,
+  .sidebar,
+  .app-sidebar,
+  .navbar,
+  .top-navbar,
+  .app-navbar,
+  .notification-bell-btn,
+  .notification-dropdown,
+  .action-btn,
+  button,
+  input,
+  select,
+  textarea {
+    display: none !important;
+  }
+
+  /* Make sure background is white and text is dark for clear readability */
+  body,
+  .app-layout,
+  .main-content,
+  .dashboard-page,
+  .patient-history-page {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Show print-only sections (like all vitals expanded) */
+  .print-only {
+    display: block !important;
+  }
+
+  /* Prevent awkward page breaks inside cards */
+  .patient-demographics-card,
+  .patient-history-page > div {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  /* Remove background decorations */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+
+/* =============================================================================
+   11. SIDEBAR FIXED SCROLL FIX
+   ============================================================================= */
+/* Keeps the top navbar and left sidebar fixed in place while only the main
+   content area scrolls independently. */
+
+/* Lock the overall page shell to the exact screen height */
+.layout-container {
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Keep the top navbar fixed at 64px without shrinking */
+.navbar {
+  flex-shrink: 0;
+}
+
+/* Lock the middle area (sidebar + content) to the remaining screen height */
+.layout-body {
+  height: calc(100vh - 64px);
+  overflow: hidden;
+}
+
+/* Keep the sidebar fixed at 240px width and allow its own scroll if needed */
+.sidebar {
+  height: 100%;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+/* Let the main content area fill the remaining space and scroll on its own */
+.content-area {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* Preserve full mobile slide-over sidebar height and keep mobile navbar within 390px */
+@media (max-width: 768px) {
+  .sidebar {
+    height: auto;
+  }
+
+  .navbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .navbar-left {
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .brand-container {
+    min-width: 0;
+  }
+
+  .brand-logo {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .brand-text {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .navbar-right,
+  .user-profile-summary {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .user-text-info {
+    display: none;
+  }
+
+  .navbar .action-btn {
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+  }
+
+  .logout-button {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+/* Allow full multi-page printing without clipping inside fixed-height boxes */
+@media print {
+  .layout-container,
+  .layout-body,
+  .content-area {
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
+
+
+/* =============================================================================
+   12. SHARED MODAL OVERLAYS & QR LABEL PRINT FIX
+   ============================================================================= */
+/* Defines shared CSS variables and modal classes used by ClinicalRequestsPage
+   and UserManagementPage so review/reset dialogs open as centered popups. */
+
+:root {
+  --text-secondary: var(--text-muted);
+  --border-color: var(--border);
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(15, 23, 42, 0.55);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-box,
+.modal-content {
+  background-color: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e2e8f0;
+}
+
+.modal-box {
+  padding: 24px;
+}
+
+.modal-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-body {
+  padding: 20px 22px;
+}
+
+.modal-footer {
+  padding: 14px 22px 18px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.modal-close-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: #64748b;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.modal-close-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Ensure QRPrintModal prints a clean white label over any underlying page */
+@media print {
+  .qr-print-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    background-color: #ffffff !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding-top: 32px !important;
+    z-index: 99999 !important;
+  }
+
+  .qr-print-modal-dialog {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+  }
+}

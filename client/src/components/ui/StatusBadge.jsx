@@ -26,6 +26,7 @@ const StatusBadge = ({ status }) => {
       case 'occupied':
       case 'in use':
       case 'in-use':
+      case 'inuse':
       case 'rejected':
         return 'status-badge status-occupied';
       case 'maintenance':
@@ -35,9 +36,11 @@ const StatusBadge = ({ status }) => {
       case 'admitted':
         return 'status-badge status-admitted';
       case 'discharged':
+      case 'inactive':
         return 'status-badge status-discharged';
       case 'transferred':
       case 'transferred out':
+      case 'transferredout':
         return 'status-badge status-transferred';
       case 'shortage':
       case 'alert':

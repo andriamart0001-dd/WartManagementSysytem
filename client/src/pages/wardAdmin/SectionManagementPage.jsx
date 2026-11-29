@@ -409,7 +409,7 @@ const SectionManagementPage = () => {
         title="Delete Ward Section"
         message={`Are you sure you want to delete section "${sectionToDelete?.sectionName}"? This action cannot be undone.`}
         confirmText={isDeleting ? 'Deleting...' : 'Delete Section'}
-        confirmVariant="danger"
+        isDanger={true}
         isLoading={isDeleting}
         onConfirm={handleDeleteConfirm}
         onClose={() => setIsConfirmOpen(false)}

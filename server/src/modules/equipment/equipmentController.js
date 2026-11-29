@@ -40,23 +40,27 @@ const getEquipment = async (req, res) => {
 // Register new equipment (restricted to assigned ward for Ward Admins)
 const createEquipment = async (req, res) => {
   try {
+    const requestBody = req.body || {};
+
     // Ward Admins can only register equipment in their own assigned ward
     if (req.user && req.user.role === ROLES.WARD_ADMIN) {
-      if (!req.user.assignedWardId || Number(req.body.wardId) !== Number(req.user.assignedWardId)) {
+      if (!req.user.assignedWardId || Number(requestBody.wardId) !== Number(req.user.assignedWardId)) {
         return res.status(403).json({ 
           message: 'Access denied. You can only register equipment in your assigned ward.' 
         });
       }
     }
 
-    const equipment = await equipmentService.createEquipment(req.body, req.user.id);
+    const equipment = await equipmentService.createEquipment(requestBody, req.user.id);
     return res.status(201).json({
       message: 'Equipment registered successfully',
       equipment
     });
   } catch (error) {
     if (error.message === 'Ward not found') return res.status(404).json({ message: error.message });
-    if (error.message.includes('required')) return res.status(400).json({ message: error.message });
+    if (error.message.includes('required') || error.message.includes('Invalid')) {
+      return res.status(400).json({ message: error.message });
+    }
     console.error('Create equipment error:', error);
     return res.status(500).json({ message: 'Error registering equipment' });
   }
@@ -78,7 +82,7 @@ const updateEquipment = async (req, res) => {
       }
     }
 
-    const equipment = await equipmentService.updateEquipment(req.params.id, req.body, req.user.id);
+    const equipment = await equipmentService.updateEquipment(req.params.id, req.body || {}, req.user.id);
     return res.status(200).json({
       message: 'Equipment updated successfully',
       equipment
@@ -96,8 +100,13 @@ const updateEquipment = async (req, res) => {
 // Log a maintenance event for equipment
 const logMaintenance = async (req, res) => {
   try {
-    // Ward Admins can only log maintenance for equipment in their own assigned ward
-    if (req.user && req.user.role === ROLES.WARD_ADMIN) {
+    // Ward Admins and Nurses can only log maintenance for equipment in their own assigned ward
+    if (req.user && (req.user.role === ROLES.WARD_ADMIN || req.user.role === ROLES.NURSE)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
       const existingEquipment = await equipmentService.getEquipmentById(req.params.id);
       if (!existingEquipment) {
         return res.status(404).json({ message: 'Equipment not found' });
@@ -109,11 +118,13 @@ const logMaintenance = async (req, res) => {
       }
     }
 
-    await equipmentService.logMaintenance(req.params.id, req.body, req.user.id);
+    await equipmentService.logMaintenance(req.params.id, req.body || {}, req.user.id);
     return res.status(201).json({ message: 'Maintenance logged successfully' });
   } catch (error) {
     if (error.message === 'Equipment not found') return res.status(404).json({ message: error.message });
-    if (error.message.includes('required')) return res.status(400).json({ message: error.message });
+    if (error.message.includes('required') || error.message.includes('Invalid')) {
+      return res.status(400).json({ message: error.message });
+    }
     console.error('Log maintenance error:', error);
     return res.status(500).json({ message: 'Error logging maintenance' });
   }
@@ -122,8 +133,13 @@ const logMaintenance = async (req, res) => {
 // Retrieve maintenance logs for a piece of equipment
 const getMaintenanceLogs = async (req, res) => {
   try {
-    // Ward Admins can only view logs for equipment in their own assigned ward
-    if (req.user && req.user.role === ROLES.WARD_ADMIN) {
+    // Ward Admins and Nurses can only view logs for equipment in their own assigned ward
+    if (req.user && (req.user.role === ROLES.WARD_ADMIN || req.user.role === ROLES.NURSE)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
       const existingEquipment = await equipmentService.getEquipmentById(req.params.id);
       if (!existingEquipment) {
         return res.status(404).json({ message: 'Equipment not found' });
@@ -141,6 +157,7 @@ const getMaintenanceLogs = async (req, res) => {
       logs
     });
   } catch (error) {
+    if (error.message === 'Equipment not found') return res.status(404).json({ message: error.message });
     console.error('Get maintenance logs error:', error);
     return res.status(500).json({ message: 'Error retrieving maintenance logs' });
   }

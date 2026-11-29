@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { ROLE_DASHBOARDS } from '../../constants';
 import FormField from '../../components/ui/FormField';
 import FormPageLayout from '../../components/ui/FormPageLayout';
 
@@ -16,7 +18,11 @@ import FormPageLayout from '../../components/ui/FormPageLayout';
 const ExternalTransferPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
   const { addToast } = useToast();
+
+  // Send each role back to its own dashboard instead of legacy /staff
+  const defaultDashboard = ROLE_DASHBOARDS[user?.role] || '/staff';
 
   const preselectedAdmissionId = searchParams.get('admissionId') || '';
 
@@ -75,15 +81,16 @@ const ExternalTransferPage = () => {
     setError('');
 
     try {
+      // Backend expects hospitalId and transferReason keys
       const payload = {
         admissionId: parseInt(formData.admissionId, 10),
-        toHospitalId: parseInt(formData.toHospitalId, 10),
-        reason: formData.reason
+        hospitalId: parseInt(formData.toHospitalId, 10),
+        transferReason: formData.reason.trim()
       };
 
       await axiosInstance.post('/transfers/external', payload);
       addToast('Patient transferred to external hospital', 'success');
-      navigate('/staff');
+      navigate(defaultDashboard);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to transfer patient externally');
@@ -103,7 +110,7 @@ const ExternalTransferPage = () => {
       title="External Hospital Transfer"
       subtitle="Transfer an admitted patient to an external facility."
       icon="🚑"
-      backTo="/staff"
+      backTo={defaultDashboard}
       backLabel="Back to Dashboard"
     >
       <form onSubmit={handleSubmit}>
@@ -155,7 +162,7 @@ const ExternalTransferPage = () => {
           <button 
             type="button" 
             className="cancelBtn no-bg" 
-            onClick={() => navigate('/staff')} 
+            onClick={() => navigate(defaultDashboard)} 
             disabled={isSubmitting} 
             style={{ padding: '10px 16px', cursor: 'pointer', border: '1px solid #cbd5e1', borderRadius: '8px' }}
           >

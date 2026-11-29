@@ -3,17 +3,21 @@
 // =============================================================================
 // Purpose:
 //   Allows staff to find patient admission records quickly.
-//   Supports 3 search modes:
+//   Supports search modes:
 //   1. Search by Admission ID
-//   2. Search by Patient Name (partial match)
-//   3. Paste/Scan QR Code JSON data
+//   2. Search by Patient NIC / Guardian NIC
+//   3. Search by Patient Name (partial match)
+//   4. Paste/Scan QR Code JSON data
 //
-// Route: /staff/lookup
+// Route: /staff/lookup, /nurse/lookup, /admission-doctor/lookup
 // =============================================================================
 
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { ROLES } from '../../constants';
 
 // Reusable UI Components
 import PageHeader from '../../components/ui/PageHeader';
@@ -21,25 +25,37 @@ import DataTable from '../../components/ui/DataTable';
 import StatusBadge from '../../components/ui/StatusBadge';
 import QRPrintModal from '../../components/ui/QRPrintModal';
 
-// Drawer Forms for quick actions (Temporarily commented out as user created full route pages)
-// import LogVitalsForm from './forms/LogVitalsForm';
-// import WardTransferForm from './forms/WardTransferForm';
-
 const PatientLookupPage = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const { addToast } = useToast();
 
   // Search input states
-  const [searchMode, setSearchMode] = useState('ID'); // 'ID', 'NAME', or 'QR'
+  const [searchMode, setSearchMode] = useState('ID'); // 'ID', 'NIC', 'NAME', or 'QR'
   const [searchValue, setSearchValue] = useState('');
-  
+
   // Results and loading states
   const [searchResults, setSearchResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Modal / Drawer visibility states
-  const [activeForm, setActiveForm] = useState(null); // 'VITALS' or 'TRANSFER_WARD'
-  const [selectedAdmissionId, setSelectedAdmissionId] = useState('');
+  // Modal visibility state
   const [qrModalData, setQrModalData] = useState(null);
+
+  // Determine which clinical quick actions the current role is permitted to open
+  const canLogVitals = [ROLES.ADMISSION_DOCTOR, ROLES.NURSE, ROLES.DOCTOR].includes(user?.role);
+  const canInternalTransfer = [ROLES.ADMISSION_DOCTOR, ROLES.NURSE].includes(user?.role);
+
+  const getVitalsPath = (admissionId) => {
+    if (user?.role === ROLES.ADMISSION_DOCTOR) return `/admission-doctor/vitals/new?admissionId=${admissionId}`;
+    if (user?.role === ROLES.NURSE) return `/nurse/vitals/new?admissionId=${admissionId}`;
+    return `/staff/vitals/new?admissionId=${admissionId}`;
+  };
+
+  const getTransferPath = (admissionId) => {
+    if (user?.role === ROLES.ADMISSION_DOCTOR) return `/admission-doctor/transfers/internal/new?admissionId=${admissionId}`;
+    if (user?.role === ROLES.NURSE) return `/nurse/transfers/internal/new?admissionId=${admissionId}`;
+    return `/staff/transfers/internal/new?admissionId=${admissionId}`;
+  };
 
   // ===========================================================================
   // SEARCH HANDLERS
@@ -62,8 +78,8 @@ const PatientLookupPage = () => {
         // Find a single admission by its exact ID
         await searchById(searchValue.trim());
       } else if (searchMode === 'NIC' || searchMode === 'NAME') {
-        // Find admissions matching the patient name
-        await searchByName(searchValue.trim());
+        // Find admissions matching patient name, patient NIC, or guardian NIC
+        await searchByNameOrNIC(searchValue.trim());
       } else if (searchMode === 'QR') {
         // Parse the pasted QR JSON and search by the extracted ID
         await searchByQrData(searchValue.trim());
@@ -79,7 +95,7 @@ const PatientLookupPage = () => {
   // Helper: Search by exact Admission ID
   const searchById = async (id) => {
     try {
-      const response = await axiosInstance.get(`/admissions/${id}`);
+      const response = await axiosInstance.get(`/admissions/${encodeURIComponent(id)}`);
       // The API returns { message, admission } for a single record
       if (response.data && response.data.admission) {
         setSearchResults([response.data.admission]);
@@ -90,28 +106,30 @@ const PatientLookupPage = () => {
     } catch (error) {
       if (error.response && error.response.status === 404) {
         addToast('No admission found with that ID', 'error');
+      } else if (error.response && error.response.status === 403) {
+        addToast(error.response.data?.message || 'Access denied for this admission', 'error');
       } else {
         addToast('Error fetching patient data', 'error');
       }
     }
   };
 
-  // Helper: Search by partial Patient Name
-  const searchByName = async (name) => {
+  // Helper: Search by partial Patient Name or NIC / Guardian NIC
+  const searchByNameOrNIC = async (queryText) => {
     try {
-      const response = await axiosInstance.get(`/admissions/history?search=${name}`);
+      const response = await axiosInstance.get(`/admissions/history?search=${encodeURIComponent(queryText)}`);
       // The API returns { message, count, admissions }
-      const admissionsList = Array.isArray(response.data.admissions) 
-        ? response.data.admissions 
+      const admissionsList = Array.isArray(response.data.admissions)
+        ? response.data.admissions
         : (Array.isArray(response.data) ? response.data : []);
-      
+
       setSearchResults(admissionsList);
-      
+
       if (admissionsList.length === 0) {
-        addToast('No patients found matching that name', 'info');
+        addToast('No patients found matching that search query', 'info');
       }
     } catch (error) {
-      addToast('Error searching by name', 'error');
+      addToast('Error searching patient records', 'error');
     }
   };
 
@@ -120,21 +138,20 @@ const PatientLookupPage = () => {
     try {
       // Parse the text into a JSON object
       const parsedData = JSON.parse(qrDataString);
-      
+
       // Check if it contains the expected admissionId field
       if (!parsedData.admissionId) {
         addToast('Invalid QR Code: Missing admissionId', 'error');
         return;
       }
-      
+
       // Perform a normal ID search using the extracted ID
       await searchById(parsedData.admissionId);
-      
+
       addToast('QR Code decoded successfully', 'success');
-      
+
       // Clear the input so it's ready for the next scan
       setSearchValue('');
-      
     } catch (error) {
       addToast('Invalid QR Code data format. Make sure it is valid JSON.', 'error');
     }
@@ -143,24 +160,6 @@ const PatientLookupPage = () => {
   // ===========================================================================
   // ACTION HANDLERS
   // ===========================================================================
-
-  const openForm = (formType, admissionId) => {
-    setSelectedAdmissionId(admissionId);
-    setActiveForm(formType);
-  };
-
-  const closeForm = () => {
-    setActiveForm(null);
-    setSelectedAdmissionId('');
-  };
-
-  // This runs when a drawer form successfully saves data
-  const handleFormSuccess = (message) => {
-    closeForm();
-    addToast(message, 'success');
-    // We don't automatically refresh search results here to avoid losing the context,
-    // but the user can click 'Search' again if they want to see updated status.
-  };
 
   const openQrModal = (admission) => {
     setQrModalData({
@@ -178,8 +177,8 @@ const PatientLookupPage = () => {
 
   return (
     <div className="dashboard-page">
-      <PageHeader 
-        title="Patient Lookup & QR Scanner" 
+      <PageHeader
+        title="Patient Lookup & QR Scanner"
         subtitle="Search for patients or scan QR badges."
         icon="🔍"
       />
@@ -187,30 +186,30 @@ const PatientLookupPage = () => {
       {/* SEARCH CONTROLS SECTION */}
       <div style={styles.searchCard}>
         <div style={styles.tabContainer}>
-          <button 
+          <button
             type="button"
-            style={searchMode === 'ID' ? styles.activeTab : styles.tab} 
+            style={searchMode === 'ID' ? styles.activeTab : styles.tab}
             onClick={() => { setSearchMode('ID'); setSearchValue(''); }}
           >
             Search by ID
           </button>
-          <button 
+          <button
             type="button"
-            style={searchMode === 'NAME' ? styles.activeTab : styles.tab} 
+            style={searchMode === 'NIC' ? styles.activeTab : styles.tab}
             onClick={() => { setSearchMode('NIC'); setSearchValue(''); }}
           >
             Search by NIC
           </button>
-          <button 
+          <button
             type="button"
-            style={searchMode === 'NAME' ? styles.activeTab : styles.tab} 
+            style={searchMode === 'NAME' ? styles.activeTab : styles.tab}
             onClick={() => { setSearchMode('NAME'); setSearchValue(''); }}
           >
             Search by Name
           </button>
-          <button 
+          <button
             type="button"
-            style={searchMode === 'QR' ? styles.activeTab : styles.tab} 
+            style={searchMode === 'QR' ? styles.activeTab : styles.tab}
             onClick={() => { setSearchMode('QR'); setSearchValue(''); }}
           >
             Scan QR Code
@@ -218,7 +217,6 @@ const PatientLookupPage = () => {
         </div>
 
         <form onSubmit={handleSearch} style={styles.searchForm}>
-          
           {searchMode === 'QR' ? (
             // Larger textarea for pasting JSON data from a QR code
             <textarea
@@ -230,15 +228,15 @@ const PatientLookupPage = () => {
               autoFocus
             />
           ) : (
-            // Standard input for ID or Name
+            // Standard input for ID, NIC, or Name
             <input
               type={searchMode === 'ID' ? 'number' : 'text'}
               style={styles.searchInput}
               placeholder={
-                searchMode === 'ID' 
-                  ? 'Enter Admission ID (e.g. 1)' 
-                  : searchMode === 'NIC' 
-                  ? 'Enter Patient NIC (e.g. 199512345678)' 
+                searchMode === 'ID'
+                  ? 'Enter Admission ID (e.g. 1)'
+                  : searchMode === 'NIC'
+                  ? 'Enter Patient NIC or Guardian NIC'
                   : 'Enter Patient Name'
               }
               value={searchValue}
@@ -257,9 +255,9 @@ const PatientLookupPage = () => {
       <h3 style={{ fontSize: '16px', fontWeight: 600, margin: '24px 0 12px', color: '#0f172a' }}>
         Search Results
       </h3>
-      
-      <DataTable 
-        columns={['ID', 'Patient Name', 'Location', 'Admitted Date', 'Status', 'Actions']} 
+
+      <DataTable
+        columns={['ID', 'Patient Name', 'Location', 'Admitted Date', 'Status', 'Actions']}
         isEmpty={searchResults.length === 0}
         emptyMessage="No results found. Perform a search above."
       >
@@ -273,6 +271,11 @@ const PatientLookupPage = () => {
                   🆔 {adm.patientNIC}
                 </div>
               )}
+              {adm.isMinor === 1 && (
+                <div style={{ fontSize: '11px', color: '#d97706', fontWeight: 'normal' }}>
+                  👶 Minor (Guardian: {adm.guardianNIC || 'N/A'})
+                </div>
+              )}
             </td>
             <td>{adm.wardName} {adm.bedNumber ? `(Bed ${adm.bedNumber})` : ''}</td>
             <td>{new Date(adm.admissionDate).toLocaleDateString()}</td>
@@ -280,35 +283,38 @@ const PatientLookupPage = () => {
               <StatusBadge status={adm.status} />
             </td>
             <td>
-              {/* Only show action buttons if the admission is active (not discharged) */}
+              {/* Show clinical action buttons only if admission is active */}
               {adm.status === 'admitted' ? (
                 <div className="table-actions">
-                  <button className="action-btn" title="Log Vitals" onClick={() => openForm('VITALS', adm.id)}>🩸</button>
-                  <button className="action-btn" title="Transfer" onClick={() => openForm('TRANSFER_WARD', adm.id)}>🔄</button>
-                  <button className="action-btn" title="Print QR" onClick={() => openQrModal(adm)}>🖨️</button>
+                  {canLogVitals && (
+                    <button
+                      type="button"
+                      className="action-btn"
+                      title="Log Vitals"
+                      onClick={() => navigate(getVitalsPath(adm.id))}
+                    >
+                      🩸
+                    </button>
+                  )}
+                  {canInternalTransfer && (
+                    <button
+                      type="button"
+                      className="action-btn"
+                      title="Transfer"
+                      onClick={() => navigate(getTransferPath(adm.id))}
+                    >
+                      🔄
+                    </button>
+                  )}
+                  <button type="button" className="action-btn" title="Print QR" onClick={() => openQrModal(adm)}>🖨️</button>
                 </div>
               ) : (
-                <button className="action-btn" title="Print QR" onClick={() => openQrModal(adm)}>🖨️</button>
+                <button type="button" className="action-btn" title="Print QR" onClick={() => openQrModal(adm)}>🖨️</button>
               )}
             </td>
           </tr>
         ))}
       </DataTable>
-
-      {/* SLIDE DRAWERS FOR ACTIONS (Commented out as user converted these to standalone pages)
-      <LogVitalsForm 
-        isOpen={activeForm === 'VITALS'} 
-        onClose={closeForm} 
-        onSuccess={() => handleFormSuccess('Vitals logged successfully')}
-        preselectedAdmissionId={selectedAdmissionId}
-      />
-
-      <WardTransferForm 
-        isOpen={activeForm === 'TRANSFER_WARD'} 
-        onClose={closeForm} 
-        onSuccess={() => handleFormSuccess('Internal transfer complete')}
-        preselectedAdmissionId={selectedAdmissionId}
-      /> */}
 
       {/* QR PRINT MODAL */}
       {qrModalData && (
@@ -322,7 +328,6 @@ const PatientLookupPage = () => {
           admissionDate={qrModalData.admissionDate}
         />
       )}
-
     </div>
   );
 };

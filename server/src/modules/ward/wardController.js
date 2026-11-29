@@ -8,7 +8,12 @@ const { ROLES } = require('../../constants');
 const getAllWards = async (req, res) => {
   try {
     // If the logged-in user is a Ward Admin, restrict returned wards strictly to their assigned ward
-    if (req.user && req.user.role === ROLES.WARD_ADMIN && req.user.assignedWardId) {
+    if (req.user && req.user.role === ROLES.WARD_ADMIN) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
       const assignedWard = await wardService.getWardById(req.user.assignedWardId);
       return res.status(200).json({
         message: 'Wards retrieved successfully',
@@ -31,7 +36,7 @@ const getWardById = async (req, res) => {
   try {
     // If Ward Admin, they can only view details of their own assigned ward
     if (req.user && req.user.role === ROLES.WARD_ADMIN) {
-      if (Number(req.params.id) !== Number(req.user.assignedWardId)) {
+      if (!req.user.assignedWardId || Number(req.params.id) !== Number(req.user.assignedWardId)) {
         return res.status(403).json({ 
           message: 'Access denied. You can only view details of your assigned ward.' 
         });
@@ -52,14 +57,18 @@ const getWardById = async (req, res) => {
 
 const createWard = async (req, res) => {
   try {
-    const ward = await wardService.createWard(req.body, req.user.id);
+    const ward = await wardService.createWard(req.body || {}, req.user.id);
     return res.status(201).json({
       message: 'Ward created successfully',
       ward
     });
   } catch (error) {
     if (error.message === 'Department not found') return res.status(404).json({ message: error.message });
-    if (error.message.includes('required') || error.message.includes('Invalid wardType')) {
+    if (
+      error.message.includes('required') ||
+      error.message.includes('Invalid wardType') ||
+      error.message.includes('non-negative')
+    ) {
       return res.status(400).json({ message: error.message });
     }
     console.error('Create ward error:', error);
@@ -78,14 +87,18 @@ const updateWard = async (req, res) => {
       }
     }
 
-    const ward = await wardService.updateWard(req.params.id, req.body, req.user.id);
+    const ward = await wardService.updateWard(req.params.id, req.body || {}, req.user.id);
     return res.status(200).json({
       message: 'Ward updated successfully',
       ward
     });
   } catch (error) {
     if (error.message.includes('not found')) return res.status(404).json({ message: error.message });
-    if (error.message.includes('Invalid') || error.message.includes('No fields')) {
+    if (
+      error.message.includes('Invalid') ||
+      error.message.includes('No fields') ||
+      error.message.includes('cannot be empty')
+    ) {
       return res.status(400).json({ message: error.message });
     }
     console.error('Update ward error:', error);

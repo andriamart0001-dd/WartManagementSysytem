@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { ROLES } from '../../constants';
+import { ROLES, ROLE_DASHBOARDS } from '../../constants';
 import FormField from '../../components/ui/FormField';
 import FormPageLayout from '../../components/ui/FormPageLayout';
 import QRPrintModal from '../../components/ui/QRPrintModal';
@@ -29,7 +29,8 @@ const AdmitPatientPage = () => {
 
   const { user } = useAuth();
   const { addToast } = useToast();
-  const defaultDashboard = user?.role === ROLES.ADMISSION_DOCTOR ? '/admission-doctor' : '/staff';
+  // Route Admin, Ward Admin, and Admission Doctor back to their own dashboards
+  const defaultDashboard = ROLE_DASHBOARDS[user?.role] || '/admin';
 
   // Selected Patient State
   const [selectedPatient, setSelectedPatient] = useState(null);
@@ -507,7 +508,7 @@ const AdmitPatientPage = () => {
             <button
               type="button"
               className="cancelBtn no-bg"
-              onClick={() => navigate('/staff')}
+              onClick={() => navigate(defaultDashboard)}
               disabled={isSubmitting}
               style={{ padding: '10px 16px', cursor: 'pointer', border: '1px solid #cbd5e1', borderRadius: '8px' }}
             >

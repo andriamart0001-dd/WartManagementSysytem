@@ -17,13 +17,33 @@ const getEquipmentById = async (id) => {
   return await equipmentModel.findEquipmentById(id);
 };
 
+// Validate and register a new piece of ward equipment
 const createEquipment = async (equipmentData, userId) => {
-  const equipmentName = equipmentData.equipmentName || equipmentData.name;
+  if (!equipmentData || typeof equipmentData !== 'object') {
+    throw new Error('equipmentName, quantity, and wardId are required');
+  }
+
+  const equipmentName = equipmentData.equipmentName !== undefined ? equipmentData.equipmentName : equipmentData.name;
   const quantity = equipmentData.quantity !== undefined ? equipmentData.quantity : equipmentData.availableQuantity;
   const { minQuantityThreshold, wardId } = equipmentData;
 
-  if (!equipmentName || quantity === undefined || !wardId) {
+  if (!equipmentName || typeof equipmentName !== 'string' || !equipmentName.trim() || quantity === undefined || !wardId) {
     throw new Error('equipmentName, quantity, and wardId are required');
+  }
+
+  // Validate quantity as a non-negative integer
+  const parsedQuantity = Number(quantity);
+  if (quantity === null || quantity === '' || !Number.isInteger(parsedQuantity) || parsedQuantity < 0) {
+    throw new Error('Invalid quantity. Must be a non-negative integer');
+  }
+
+  // Validate optional shortage threshold as a non-negative integer
+  let parsedThreshold = 0;
+  if (minQuantityThreshold !== undefined && minQuantityThreshold !== null && minQuantityThreshold !== '') {
+    parsedThreshold = Number(minQuantityThreshold);
+    if (!Number.isInteger(parsedThreshold) || parsedThreshold < 0) {
+      throw new Error('Invalid minQuantityThreshold. Must be a non-negative integer');
+    }
   }
 
   const ward = await equipmentModel.findWardById(wardId);
@@ -32,12 +52,12 @@ const createEquipment = async (equipmentData, userId) => {
   }
 
   const insertValues = [
-    equipmentName, 
-    quantity, 
+    equipmentName.trim(),
+    parsedQuantity,
     EQUIPMENT_STATUS.AVAILABLE,
-    minQuantityThreshold || 0, 
-    wardId, 
-    userId, 
+    parsedThreshold,
+    wardId,
+    userId,
     userId
   ];
 
@@ -45,7 +65,12 @@ const createEquipment = async (equipmentData, userId) => {
   return await equipmentModel.findEquipmentById(newId);
 };
 
+// Validate and update an existing equipment item
 const updateEquipment = async (id, updateData, userId) => {
+  if (!updateData || typeof updateData !== 'object') {
+    throw new Error('No fields provided for update');
+  }
+
   const equipmentName = updateData.equipmentName !== undefined ? updateData.equipmentName : updateData.name;
   const quantity = updateData.quantity !== undefined ? updateData.quantity : updateData.availableQuantity;
   const { status, minQuantityThreshold } = updateData;
@@ -59,23 +84,34 @@ const updateEquipment = async (id, updateData, userId) => {
   const updateValues = [];
 
   if (equipmentName !== undefined) {
+    if (typeof equipmentName !== 'string' || !equipmentName.trim()) {
+      throw new Error('Invalid equipmentName: cannot be empty');
+    }
     fieldsToUpdate.push('equipmentName = ?');
-    updateValues.push(equipmentName);
+    updateValues.push(equipmentName.trim());
   }
   if (quantity !== undefined) {
+    const parsedQuantity = Number(quantity);
+    if (quantity === null || quantity === '' || !Number.isInteger(parsedQuantity) || parsedQuantity < 0) {
+      throw new Error('Invalid quantity. Must be a non-negative integer');
+    }
     fieldsToUpdate.push('quantity = ?');
-    updateValues.push(quantity);
+    updateValues.push(parsedQuantity);
   }
   if (status !== undefined) {
-    if (!Object.values(EQUIPMENT_STATUS).includes(status)) {
+    if (typeof status !== 'string' || !Object.values(EQUIPMENT_STATUS).includes(status)) {
       throw new Error('Invalid status');
     }
     fieldsToUpdate.push('status = ?');
     updateValues.push(status);
   }
   if (minQuantityThreshold !== undefined) {
+    const parsedThreshold = Number(minQuantityThreshold);
+    if (minQuantityThreshold === null || minQuantityThreshold === '' || !Number.isInteger(parsedThreshold) || parsedThreshold < 0) {
+      throw new Error('Invalid minQuantityThreshold. Must be a non-negative integer');
+    }
     fieldsToUpdate.push('minQuantityThreshold = ?');
-    updateValues.push(minQuantityThreshold);
+    updateValues.push(parsedThreshold);
   }
 
   if (fieldsToUpdate.length === 0) {
@@ -92,15 +128,39 @@ const updateEquipment = async (id, updateData, userId) => {
   return await equipmentModel.findEquipmentById(id);
 };
 
+// Record a maintenance event and parse optional nextScheduledDate safely into a Date object
 const logMaintenance = async (equipmentId, maintenanceData, userId) => {
-  const { notes, nextScheduledDate } = maintenanceData;
-  if (!notes) {
+  if (!maintenanceData || typeof maintenanceData !== 'object') {
     throw new Error('Maintenance notes are required');
   }
-  await equipmentModel.transactionLogMaintenance(equipmentId, notes, nextScheduledDate, userId);
+
+  const { notes, nextScheduledDate } = maintenanceData;
+  if (!notes || typeof notes !== 'string' || !notes.trim()) {
+    throw new Error('Maintenance notes are required');
+  }
+
+  // Convert optional ISO or date string into a valid Date so MySQL DATETIME accepts it
+  let parsedScheduledDate = null;
+  if (nextScheduledDate !== undefined && nextScheduledDate !== null && nextScheduledDate !== '') {
+    if (typeof nextScheduledDate !== 'string' && !(nextScheduledDate instanceof Date)) {
+      throw new Error('Invalid nextScheduledDate format');
+    }
+    parsedScheduledDate = new Date(nextScheduledDate);
+    if (Number.isNaN(parsedScheduledDate.getTime())) {
+      throw new Error('Invalid nextScheduledDate format');
+    }
+  }
+
+  await equipmentModel.transactionLogMaintenance(equipmentId, notes.trim(), parsedScheduledDate, userId);
 };
 
+// Retrieve maintenance logs after confirming the equipment item exists
 const getMaintenanceLogs = async (equipmentId) => {
+  const existingEq = await equipmentModel.findEquipmentById(equipmentId);
+  if (!existingEq) {
+    throw new Error('Equipment not found');
+  }
+
   return await equipmentModel.findMaintenanceLogs(equipmentId);
 };
 

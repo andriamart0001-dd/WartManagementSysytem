@@ -8,6 +8,7 @@
 // =============================================================================
 
 const db = require('../../config/db');
+const { ADMISSION_STATUS, BLOOD_GROUPS } = require('../../constants');
 
 // This function retrieves all patients with an optional search term.
 // The search term checks both fullName and patientNIC.
@@ -115,19 +116,54 @@ const findPatientByNIC = async (patientNIC) => {
   return null;
 };
 
-// This function checks if a patient is currently already admitted in any ward.
-// A patient cannot have two active 'admitted' stays at the same time.
-const findActiveAdmissionByPatientId = async (patientId) => {
+// This function looks up a patient by either their own NIC or a minor's Guardian NIC.
+// Exact patientNIC matches are prioritized first.
+const findPatientByAnyNIC = async (nicValue) => {
   const sql = `
-    SELECT pa.id, pa.wardId, pa.bedId, w.wardName, b.bedNumber
-    FROM patientAdmission pa
-    JOIN ward w ON pa.wardId = w.id
-    LEFT JOIN bed b ON pa.bedId = b.id
-    WHERE pa.patientId = ? AND pa.status = 'admitted'
+    SELECT 
+      p.id,
+      p.fullName,
+      p.dateOfBirth,
+      p.gender,
+      p.patientNIC,
+      p.isMinor,
+      p.guardianName,
+      p.guardianNIC,
+      p.contactNumber,
+      p.address,
+      p.bloodGroup,
+      p.createdAt,
+      p.updatedAt
+    FROM patient p
+    WHERE p.patientNIC = ? OR p.guardianNIC = ?
+    ORDER BY (p.patientNIC = ?) DESC, p.createdAt DESC
     LIMIT 1
   `;
 
-  const [rows] = await db.query(sql, [patientId]);
+  const [rows] = await db.query(sql, [nicValue, nicValue, nicValue]);
+  if (rows.length > 0) {
+    return rows[0];
+  }
+  return null;
+};
+
+// This function checks if a patient currently has an open stay (admitted or transferred out).
+// A patient cannot have two overlapping active hospital stays at the same time.
+const findActiveAdmissionByPatientId = async (patientId) => {
+  const sql = `
+    SELECT pa.id, pa.wardId, pa.bedId, pa.status, w.wardName, b.bedNumber
+    FROM patientAdmission pa
+    JOIN ward w ON pa.wardId = w.id
+    LEFT JOIN bed b ON pa.bedId = b.id
+    WHERE pa.patientId = ? AND pa.status IN (?, ?)
+    LIMIT 1
+  `;
+
+  const [rows] = await db.query(sql, [
+    patientId,
+    ADMISSION_STATUS.ADMITTED,
+    ADMISSION_STATUS.TRANSFERRED_OUT
+  ]);
   if (rows.length > 0) {
     return rows[0];
   }
@@ -209,7 +245,7 @@ const createPatient = async (patientData, userId) => {
     guardianNIC || null,
     contactNumber || null,
     address || null,
-    bloodGroup || 'Unknown',
+    bloodGroup || BLOOD_GROUPS[BLOOD_GROUPS.length - 1],
     userId,
     userId
   ];
@@ -260,7 +296,7 @@ const updatePatient = async (id, patientData, userId) => {
     guardianNIC || null,
     contactNumber || null,
     address || null,
-    bloodGroup || 'Unknown',
+    bloodGroup || BLOOD_GROUPS[BLOOD_GROUPS.length - 1],
     userId,
     id
   ];
@@ -273,6 +309,7 @@ module.exports = {
   findAllPatients,
   findPatientById,
   findPatientByNIC,
+  findPatientByAnyNIC,
   findActiveAdmissionByPatientId,
   findAdmissionHistoryByPatientId,
   createPatient,

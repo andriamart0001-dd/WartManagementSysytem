@@ -10,12 +10,13 @@
 
 const admissionModel = require('./admissionModel');
 const patientModel = require('../patient/patientModel');
+const shortageAlertService = require('../alert/shortageAlertService');
 const qrcode = require('qrcode');
 const { ADMISSION_STATUS } = require('../../constants');
 
-// Retrieve all currently admitted patients
-const getActiveAdmissions = async () => {
-  return await admissionModel.findAllAdmissionsByStatus(ADMISSION_STATUS.ADMITTED);
+// Retrieve all currently admitted patients (optionally scoped to one ward)
+const getActiveAdmissions = async (wardId = null) => {
+  return await admissionModel.findAllAdmissionsByStatus(ADMISSION_STATUS.ADMITTED, wardId);
 };
 
 // Retrieve a specific admission by ID
@@ -73,20 +74,29 @@ const createAdmission = async (admissionData, userId) => {
   // Step 4: Perform admission transaction
   const admissionId = await admissionModel.transactionCreateAdmission(fullData, userId);
 
-  // Step 5: Generate QR Code for the admission
-  const qrPayload = JSON.stringify({
-    admissionId: admissionId,
-    patientId: patient.id,
-    patientName: patient.fullName,
-    patientNIC: patient.patientNIC || patient.guardianNIC || 'Minor',
-    wardId: wardId,
-    admissionDate: admissionDate.toISOString()
-  });
+  // Step 5: Generate QR Code for the admission (non-fatal if QR post-update fails)
+  try {
+    const qrPayload = JSON.stringify({
+      admissionId: admissionId,
+      patientId: patient.id,
+      patientName: patient.fullName,
+      patientNIC: patient.patientNIC || patient.guardianNIC || 'Minor',
+      wardId: wardId,
+      admissionDate: admissionDate.toISOString()
+    });
 
-  const qrCodeDataUrl = await qrcode.toDataURL(qrPayload);
+    const qrCodeDataUrl = await qrcode.toDataURL(qrPayload);
+    await admissionModel.updateAdmissionQR(admissionId, qrCodeDataUrl, userId);
+  } catch (qrError) {
+    console.error('QR code generation warning:', qrError);
+  }
 
-  // Step 6: Store QR code on admission record
-  await admissionModel.updateAdmissionQR(admissionId, qrCodeDataUrl);
+  // Step 6: Sync shortage alert logs safely after bed allocation
+  try {
+    await shortageAlertService.syncShortages(userId);
+  } catch (syncError) {
+    console.error('Shortage sync warning after admission:', syncError);
+  }
 
   // Step 7: Return full admission details
   return await admissionModel.findAdmissionById(admissionId);
@@ -95,6 +105,14 @@ const createAdmission = async (admissionData, userId) => {
 // Discharge a patient from the hospital
 const dischargePatient = async (id, dischargeNotes, userId) => {
   await admissionModel.transactionDischargePatient(id, dischargeNotes, userId);
+
+  // Sync shortage alerts safely after bed release
+  try {
+    await shortageAlertService.syncShortages(userId);
+  } catch (syncError) {
+    console.error('Shortage sync warning after discharge:', syncError);
+  }
+
   return await admissionModel.findAdmissionById(id);
 };
 

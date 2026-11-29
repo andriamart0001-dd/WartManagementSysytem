@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { BED_STATUS, ROLE_DASHBOARDS } from '../../constants';
 import FormField from '../../components/ui/FormField';
 import FormPageLayout from '../../components/ui/FormPageLayout';
 
@@ -15,7 +17,11 @@ import FormPageLayout from '../../components/ui/FormPageLayout';
 
 const ReturnPatientPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { addToast } = useToast();
+
+  // Send each role back to its own dashboard instead of legacy /staff
+  const defaultDashboard = ROLE_DASHBOARDS[user?.role] || '/staff';
 
   const [transfers, setTransfers] = useState([]);
   const [wards, setWards] = useState([]);
@@ -69,8 +75,8 @@ const ReturnPatientPage = () => {
       try {
         const res = await axiosInstance.get(`/beds?wardId=${formData.toWardId}`);
         const bedList = Array.isArray(res.data.beds) ? res.data.beds : (Array.isArray(res.data) ? res.data : []);
-        // Only allow available beds
-        setBeds(bedList.filter(b => b.status === 'available'));
+        // Filter available beds using backend column bedStatus (with fallback for status)
+        setBeds(bedList.filter(b => (b.bedStatus || b.status) === BED_STATUS.AVAILABLE));
       } catch (error) {
         console.error('Error fetching beds', error);
         setBeds([]);
@@ -107,7 +113,7 @@ const ReturnPatientPage = () => {
 
       await axiosInstance.post(`/transfers/external/${formData.transferId}/return`, payload);
       addToast('Patient successfully returned to hospital', 'success');
-      navigate('/staff');
+      navigate(defaultDashboard);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to return patient');
@@ -128,7 +134,7 @@ const ReturnPatientPage = () => {
       title="Return Patient"
       subtitle="Mark an externally transferred patient as returned and assign them a bed."
       icon="🔙"
-      backTo="/staff"
+      backTo={defaultDashboard}
       backLabel="Back to Dashboard"
     >
       <form onSubmit={handleSubmit}>
@@ -181,7 +187,7 @@ const ReturnPatientPage = () => {
           <button 
             type="button" 
             className="cancelBtn no-bg" 
-            onClick={() => navigate('/staff')} 
+            onClick={() => navigate(defaultDashboard)} 
             disabled={isSubmitting} 
             style={{ padding: '10px 16px', cursor: 'pointer', border: '1px solid #cbd5e1', borderRadius: '8px' }}
           >

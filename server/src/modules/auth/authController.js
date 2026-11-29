@@ -6,15 +6,16 @@
 
 const authService = require('./authService');
 
+// Handle staff login and return a JWT plus password change status
 const loginUser = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
-  if (!email || !password) {
+  if (!email || typeof email !== 'string' || !email.trim() || !password || typeof password !== 'string') {
     return res.status(400).json({ message: 'Please provide both email and password' });
   }
 
   try {
-    const authData = await authService.authenticateUser(email, password);
+    const authData = await authService.authenticateUser(email.trim(), password);
     return res.status(200).json({
       message: 'Login successful',
       ...authData
@@ -33,12 +34,17 @@ const loginUser = async (req, res) => {
   }
 };
 
+// Handle password changes for logged-in users
 const changePassword = async (req, res) => {
   const userId = req.user.id;
-  const { currentPassword, newPassword } = req.body;
+  const { currentPassword, newPassword } = req.body || {};
 
-  if (!currentPassword || !newPassword) {
+  if (!currentPassword || typeof currentPassword !== 'string' || !newPassword || typeof newPassword !== 'string') {
     return res.status(400).json({ message: 'Please provide both current and new passwords' });
+  }
+
+  if (newPassword.length < 6) {
+    return res.status(400).json({ message: 'New password must be at least 6 characters' });
   }
 
   try {

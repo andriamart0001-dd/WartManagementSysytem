@@ -33,6 +33,8 @@ import HospitalManagementPage from './pages/admin/HospitalManagementPage';
 import AlertManagementPage from './pages/admin/AlertManagementPage';
 import AdmissionHistoryPage from './pages/admin/AdmissionHistoryPage';
 import PatientManagementPage from './pages/admin/PatientManagementPage';
+import PatientHistoryPage from './pages/admin/PatientHistoryPage';
+import SystemReportPage from './pages/admin/SystemReportPage';
 import TransferHistoryPage from './pages/admin/TransferHistoryPage';
 import PatientRegistrationPage from './pages/staff/PatientRegistrationPage';
 import AddUserPage from './pages/admin/forms/AddUserPage';
@@ -120,6 +122,22 @@ function App() {
                 <Route
                   path="/profile"
                   element={<ProfilePage />}
+                />
+
+                {/* 0. Centralized Shortage Alerts & Notifications (All Staff Roles) */}
+                <Route
+                  path="/alerts"
+                  element={
+                    <ProtectedRoute allowedRoles={[
+                      ROLES.ADMIN,
+                      ROLES.WARD_ADMIN,
+                      ROLES.ADMISSION_DOCTOR,
+                      ROLES.NURSE,
+                      ROLES.DOCTOR
+                    ]}>
+                      <AlertManagementPage />
+                    </ProtectedRoute>
+                  }
                 />
 
                 {/* 1. Admin Role Dashboard & Pages */}
@@ -232,6 +250,30 @@ function App() {
                   element={
                     <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.WARD_ADMIN, ROLES.ADMISSION_DOCTOR, ROLES.NURSE, ROLES.DOCTOR]}>
                       <PatientManagementPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/patients/:id/history"
+                  element={
+                    <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.WARD_ADMIN, ROLES.ADMISSION_DOCTOR, ROLES.NURSE, ROLES.DOCTOR]}>
+                      <PatientHistoryPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/patients/:id/history"
+                  element={
+                    <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.WARD_ADMIN, ROLES.ADMISSION_DOCTOR, ROLES.NURSE, ROLES.DOCTOR]}>
+                      <PatientHistoryPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/report"
+                  element={
+                    <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                      <SystemReportPage />
                     </ProtectedRoute>
                   }
                 />
