@@ -32,15 +32,28 @@ const AppLayout = () => {
   useEffect(() => {
     if (!user) return;
 
+    const canViewPendingRequests = [
+      ROLES.ADMIN,
+      ROLES.WARD_ADMIN,
+      ROLES.NURSE,
+      ROLES.DOCTOR
+    ].includes(user.role);
+
     const fetchLiveCounts = async () => {
       try {
+        const requestsPromise = canViewPendingRequests
+          ? axiosInstance.get('/requests/pending-count')
+          : Promise.resolve({ data: { count: 0 } });
+
         const [requestsRes, alertsRes] = await Promise.allSettled([
-          axiosInstance.get('/requests/pending-count'),
+          requestsPromise,
           axiosInstance.get('/alerts?status=active')
         ]);
 
-        if (requestsRes.status === 'fulfilled') {
+        if (canViewPendingRequests && requestsRes.status === 'fulfilled') {
           setPendingRequestsCount(requestsRes.value.data?.count || 0);
+        } else {
+          setPendingRequestsCount(0);
         }
 
         if (alertsRes.status === 'fulfilled') {

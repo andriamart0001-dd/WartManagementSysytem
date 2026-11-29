@@ -28,10 +28,14 @@ const getSectionById = async (id) => {
 
 // This function creates a new section after running all validation checks
 const createSection = async (sectionData, userId) => {
+  if (!sectionData || typeof sectionData !== 'object') {
+    throw new Error('sectionName is required');
+  }
+
   const { sectionName, wardId } = sectionData;
 
-  // Step 1: Validate required fields
-  if (!sectionName || !sectionName.trim()) {
+  // Step 1: Validate required fields and string type
+  if (!sectionName || typeof sectionName !== 'string' || !sectionName.trim()) {
     throw new Error('sectionName is required');
   }
   if (!wardId) {
@@ -62,10 +66,14 @@ const createSection = async (sectionData, userId) => {
 
 // This function updates an existing section's name
 const updateSection = async (id, sectionData, userId) => {
+  if (!sectionData || typeof sectionData !== 'object') {
+    throw new Error('sectionName is required');
+  }
+
   const { sectionName } = sectionData;
 
-  // Step 1: Validate required fields
-  if (!sectionName || !sectionName.trim()) {
+  // Step 1: Validate required fields and string type
+  if (!sectionName || typeof sectionName !== 'string' || !sectionName.trim()) {
     throw new Error('sectionName is required');
   }
 

@@ -64,6 +64,9 @@ const getPatientByNIC = async (req, res) => {
       patient
     });
   } catch (error) {
+    if (error.message.includes('required')) {
+      return res.status(400).json({ message: error.message });
+    }
     if (error.message.includes('No patient found')) {
       return res.status(404).json({
         message: error.message,
@@ -102,7 +105,7 @@ const getPatientHistory = async (req, res) => {
 const registerPatient = async (req, res) => {
   try {
     const userId = req.user.id;
-    const newPatient = await patientService.registerPatient(req.body, userId);
+    const newPatient = await patientService.registerPatient(req.body || {}, userId);
 
     return res.status(201).json({
       message: 'Patient registered successfully',
@@ -133,7 +136,7 @@ const updatePatient = async (req, res) => {
   try {
     const patientId = req.params.id;
     const userId = req.user.id;
-    const updatedPatient = await patientService.updatePatient(patientId, req.body, userId);
+    const updatedPatient = await patientService.updatePatient(patientId, req.body || {}, userId);
 
     return res.status(200).json({
       message: 'Patient updated successfully',

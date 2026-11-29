@@ -52,20 +52,22 @@ const countTotalWards = async (wardId = null) => {
   return rows[0].count;
 };
 
-// Aggregate bed counts (optionally filtered by ward)
+// Aggregate bed counts across active wards (optionally filtered by wardId)
 const getBedStats = async (wardId = null) => {
   let sql = `
     SELECT 
-      SUM(CASE WHEN bedStatus = ? THEN 1 ELSE 0 END) as availableBeds,
-      SUM(CASE WHEN bedStatus = ? THEN 1 ELSE 0 END) as occupiedBeds,
-      SUM(CASE WHEN bedStatus = ? THEN 1 ELSE 0 END) as maintenanceBeds,
-      COUNT(id) as totalBeds
-    FROM bed
+      SUM(CASE WHEN b.bedStatus = ? THEN 1 ELSE 0 END) as availableBeds,
+      SUM(CASE WHEN b.bedStatus = ? THEN 1 ELSE 0 END) as occupiedBeds,
+      SUM(CASE WHEN b.bedStatus = ? THEN 1 ELSE 0 END) as maintenanceBeds,
+      COUNT(b.id) as totalBeds
+    FROM bed b
+    JOIN ward w ON b.wardId = w.id
+    WHERE w.status = ?
   `;
-  const values = [BED_STATUS.AVAILABLE, BED_STATUS.OCCUPIED, BED_STATUS.MAINTENANCE];
+  const values = [BED_STATUS.AVAILABLE, BED_STATUS.OCCUPIED, BED_STATUS.MAINTENANCE, WARD_STATUS.ACTIVE];
 
   if (wardId) {
-    sql += ' WHERE wardId = ?';
+    sql += ' AND b.wardId = ?';
     values.push(wardId);
   }
 
@@ -73,18 +75,19 @@ const getBedStats = async (wardId = null) => {
   return rows[0];
 };
 
-// Find wards below their minimum bed threshold (optionally for a specific ward)
+// Find active wards below their minimum bed threshold (optionally for a specific ward)
 const getWardShortages = async (wardId = null) => {
   let sql = `
     SELECT w.id, w.wardName, w.minBedThreshold, 
            COUNT(b.id) as availableBeds
     FROM ward w
     LEFT JOIN bed b ON w.id = b.wardId AND b.bedStatus = ?
+    WHERE w.status = ?
   `;
-  const values = [BED_STATUS.AVAILABLE];
+  const values = [BED_STATUS.AVAILABLE, WARD_STATUS.ACTIVE];
 
   if (wardId) {
-    sql += ' WHERE w.id = ?';
+    sql += ' AND w.id = ?';
     values.push(wardId);
   }
 
@@ -97,15 +100,15 @@ const getWardShortages = async (wardId = null) => {
   return rows;
 };
 
-// Find equipment below minimum quantity threshold (optionally for a specific ward)
+// Find equipment in active wards below minimum quantity threshold (optionally for a specific ward)
 const getEquipmentShortages = async (wardId = null) => {
   let sql = `
     SELECT e.id, e.equipmentName, e.quantity, e.minQuantityThreshold, w.wardName
     FROM equipment e
     JOIN ward w ON e.wardId = w.id
-    WHERE e.quantity < e.minQuantityThreshold
+    WHERE e.quantity < e.minQuantityThreshold AND w.status = ?
   `;
-  const values = [];
+  const values = [WARD_STATUS.ACTIVE];
 
   if (wardId) {
     sql += ' AND e.wardId = ?';
@@ -167,28 +170,38 @@ const getEquipmentBreakdownByWard = async () => {
   return rows;
 };
 
-// Count patient admissions, discharges, and external transfers for the current month
+// Count patient admissions, active stays from this month, discharges this month, and external transfers this month
 const getMonthlyAdmissionSummary = async () => {
-  // Query to summarize admissions created in the current calendar month and year
-  const sql = `
+  // Query admission activity using admissionDate for new admissions, dischargeDate for discharges
+  const admissionSql = `
     SELECT
-      COUNT(*) AS totalThisMonth,
-      SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS currentlyAdmitted,
-      SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS dischargedThisMonth,
-      SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS transferredThisMonth
+      SUM(CASE WHEN MONTH(admissionDate) = MONTH(CURDATE()) AND YEAR(admissionDate) = YEAR(CURDATE()) THEN 1 ELSE 0 END) AS totalThisMonth,
+      SUM(CASE WHEN status = ? AND MONTH(admissionDate) = MONTH(CURDATE()) AND YEAR(admissionDate) = YEAR(CURDATE()) THEN 1 ELSE 0 END) AS currentlyAdmitted,
+      SUM(CASE WHEN status = ? AND dischargeDate IS NOT NULL AND MONTH(dischargeDate) = MONTH(CURDATE()) AND YEAR(dischargeDate) = YEAR(CURDATE()) THEN 1 ELSE 0 END) AS dischargedThisMonth
     FROM patientAdmission
-    WHERE MONTH(admissionDate) = MONTH(CURDATE())
-      AND YEAR(admissionDate) = YEAR(CURDATE())
   `;
 
-  const values = [
+  const [admissionRows] = await db.query(admissionSql, [
     ADMISSION_STATUS.ADMITTED,
-    ADMISSION_STATUS.DISCHARGED,
-    ADMISSION_STATUS.TRANSFERRED_OUT
-  ];
+    ADMISSION_STATUS.DISCHARGED
+  ]);
 
-  const [rows] = await db.query(sql, values);
-  return rows[0];
+  // Query external hospital transfers initiated during the current calendar month and year
+  const transferSql = `
+    SELECT COUNT(*) AS transferredThisMonth
+    FROM hospitalTransfer
+    WHERE MONTH(transferOutDate) = MONTH(CURDATE())
+      AND YEAR(transferOutDate) = YEAR(CURDATE())
+  `;
+
+  const [transferRows] = await db.query(transferSql);
+
+  return {
+    totalThisMonth: admissionRows[0]?.totalThisMonth || 0,
+    currentlyAdmitted: admissionRows[0]?.currentlyAdmitted || 0,
+    dischargedThisMonth: admissionRows[0]?.dischargedThisMonth || 0,
+    transferredThisMonth: transferRows[0]?.transferredThisMonth || 0
+  };
 };
 
 // Get the top 5 busiest active wards ranked by bed occupancy percentage

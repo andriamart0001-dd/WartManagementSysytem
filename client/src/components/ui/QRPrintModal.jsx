@@ -63,8 +63,8 @@ const QRPrintModal = ({
   };
 
   return (
-    <div style={styles.overlay} onClick={onClose} className="no-print">
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+    <div style={styles.overlay} onClick={onClose} className="qr-print-modal-overlay">
+      <div style={styles.modal} onClick={(e) => e.stopPropagation()} className="qr-print-modal-dialog">
         
         <div style={styles.header} className="no-print">
           <h2 style={styles.title}>Patient QR Code</h2>

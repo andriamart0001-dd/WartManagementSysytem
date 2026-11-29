@@ -8,6 +8,11 @@
 // =============================================================================
 
 const clinicalRequestService = require('./clinicalRequestService');
+const admissionService = require('../admission/admissionService');
+const { ROLES } = require('../../constants');
+
+// Roles limited to reviewing and viewing requests inside their assigned ward
+const isWardScopedRole = (role) => role === ROLES.WARD_ADMIN || role === ROLES.NURSE;
 
 // This handler retrieves clinical requests with optional filtering
 const getRequests = async (req, res) => {
@@ -20,6 +25,21 @@ const getRequests = async (req, res) => {
 
     if (req.query.wardId) {
       filters.wardId = req.query.wardId;
+    }
+
+    // Ward Admins and Nurses may only inspect requests from their assigned ward
+    if (req.user && isWardScopedRole(req.user.role)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
+      if (req.query.wardId && Number(req.query.wardId) !== Number(req.user.assignedWardId)) {
+        return res.status(403).json({
+          message: 'Access denied. You can only view clinical requests for your assigned ward.'
+        });
+      }
+      filters.wardId = req.user.assignedWardId;
     }
 
     // If doctor wants to see only their own requests
@@ -48,6 +68,14 @@ const getRequestById = async (req, res) => {
     const requestId = req.params.id;
     const request = await clinicalRequestService.getRequestById(requestId);
 
+    if (req.user && isWardScopedRole(req.user.role)) {
+      if (!req.user.assignedWardId || Number(request.wardId) !== Number(req.user.assignedWardId)) {
+        return res.status(403).json({
+          message: 'Access denied. You can only view clinical requests in your assigned ward.'
+        });
+      }
+    }
+
     return res.status(200).json({
       message: 'Request retrieved successfully',
       request: request
@@ -66,7 +94,17 @@ const getRequestById = async (req, res) => {
 // This handler gets the count of pending clinical requests
 const getPendingCount = async (req, res) => {
   try {
-    const count = await clinicalRequestService.getPendingCount();
+    let targetWardId = null;
+    if (req.user && isWardScopedRole(req.user.role)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
+      targetWardId = req.user.assignedWardId;
+    }
+
+    const count = await clinicalRequestService.getPendingCount(targetWardId);
     return res.status(200).json({
       count: count
     });
@@ -81,8 +119,25 @@ const getPendingCount = async (req, res) => {
 // This handler creates a new discharge request
 const createDischargeRequest = async (req, res) => {
   try {
+    const requestBody = req.body || {};
     const userId = req.user.id;
-    const request = await clinicalRequestService.createDischargeRequest(req.body, userId);
+
+    // Ward Admins can only create requests for admissions in their assigned ward
+    if (req.user && req.user.role === ROLES.WARD_ADMIN && requestBody.admissionId) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
+      const admission = await admissionService.getAdmissionById(requestBody.admissionId);
+      if (Number(admission.wardId) !== Number(req.user.assignedWardId)) {
+        return res.status(403).json({
+          message: 'Access denied. You can only submit discharge requests for your assigned ward.'
+        });
+      }
+    }
+
+    const request = await clinicalRequestService.createDischargeRequest(requestBody, userId);
 
     return res.status(201).json({
       message: 'Discharge request submitted successfully',
@@ -109,9 +164,25 @@ const createDischargeRequest = async (req, res) => {
 // This handler approves a clinical request
 const approveRequest = async (req, res) => {
   try {
+    const requestBody = req.body || {};
     const requestId = req.params.id;
-    const reviewNotes = req.body.reviewNotes;
+    const reviewNotes = requestBody.reviewNotes;
     const userId = req.user.id;
+
+    // Ward Admins and Nurses may only approve requests in their assigned ward
+    if (req.user && isWardScopedRole(req.user.role)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
+      const existingRequest = await clinicalRequestService.getRequestById(requestId);
+      if (Number(existingRequest.wardId) !== Number(req.user.assignedWardId)) {
+        return res.status(403).json({
+          message: 'Access denied. You can only approve requests in your assigned ward.'
+        });
+      }
+    }
 
     const request = await clinicalRequestService.approveRequest(requestId, reviewNotes, userId);
 
@@ -123,7 +194,7 @@ const approveRequest = async (req, res) => {
     if (error.message.includes('not found')) {
       return res.status(404).json({ message: error.message });
     }
-    if (error.message.includes('already')) {
+    if (error.message.includes('already') || error.message.includes('Cannot approve')) {
       return res.status(400).json({ message: error.message });
     }
     console.error('Error approving clinical request:', error);
@@ -136,9 +207,25 @@ const approveRequest = async (req, res) => {
 // This handler rejects a clinical request
 const rejectRequest = async (req, res) => {
   try {
+    const requestBody = req.body || {};
     const requestId = req.params.id;
-    const reviewNotes = req.body.reviewNotes;
+    const reviewNotes = requestBody.reviewNotes;
     const userId = req.user.id;
+
+    // Ward Admins and Nurses may only reject requests in their assigned ward
+    if (req.user && isWardScopedRole(req.user.role)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
+      const existingRequest = await clinicalRequestService.getRequestById(requestId);
+      if (Number(existingRequest.wardId) !== Number(req.user.assignedWardId)) {
+        return res.status(403).json({
+          message: 'Access denied. You can only reject requests in your assigned ward.'
+        });
+      }
+    }
 
     const request = await clinicalRequestService.rejectRequest(requestId, reviewNotes, userId);
 
@@ -172,6 +259,9 @@ const getRequestsByPatientId = async (req, res) => {
       requests: requests
     });
   } catch (error) {
+    if (error.message.includes('not found')) {
+      return res.status(404).json({ message: error.message });
+    }
     console.error('Error fetching patient clinical requests:', error);
     return res.status(500).json({
       message: 'Error retrieving patient clinical requests'

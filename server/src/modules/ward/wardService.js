@@ -11,43 +11,50 @@ const getAllWards = async () => {
   const wards = await wardModel.findAllWards();
   return wards.map(ward => ({
     ...ward,
-    hasShortage: ward.totalBeds < ward.minBedThreshold
+    availableBeds: Number(ward.availableBeds) || 0,
+    hasShortage: (Number(ward.availableBeds) || 0) < Number(ward.minBedThreshold)
   }));
 };
 
 const getWardById = async (id) => {
   const ward = await wardModel.findWardById(id);
   if (!ward) throw new Error('Ward not found');
-  ward.hasShortage = ward.totalBeds < ward.minBedThreshold;
+  ward.availableBeds = Number(ward.availableBeds) || 0;
+  ward.hasShortage = ward.availableBeds < Number(ward.minBedThreshold);
   return ward;
 };
 
 const createWard = async (wardData, adminId) => {
   const { wardName, wardType, departmentId, minBedThreshold, floorLocation } = wardData;
 
-  if (!wardName || !wardType || !departmentId) {
+  if (typeof wardName !== 'string' || !wardName.trim() || !wardType || !departmentId) {
     throw new Error('wardName, wardType, and departmentId are required');
   }
   if (!WARD_TYPES.includes(wardType)) {
     throw new Error(`Invalid wardType. Allowed types: ${WARD_TYPES.join(', ')}`);
   }
 
+  const parsedThreshold = minBedThreshold !== undefined && minBedThreshold !== '' ? Number(minBedThreshold) : 0;
+  if (Number.isNaN(parsedThreshold) || parsedThreshold < 0) {
+    throw new Error('minBedThreshold must be a non-negative number');
+  }
+
   const dept = await wardModel.findDepartmentById(departmentId);
   if (!dept) throw new Error('Department not found');
 
   const insertValues = [
-    wardName,
+    wardName.trim(),
     wardType,
     departmentId,
-    minBedThreshold || 0,
-    floorLocation || null,
+    parsedThreshold,
+    floorLocation ? String(floorLocation).trim() : null,
     WARD_STATUS.ACTIVE,
     adminId,
     adminId
   ];
 
   const newId = await wardModel.insertWard(insertValues);
-  return await wardModel.findWardById(newId);
+  return await getWardById(newId);
 };
 
 const updateWard = async (id, updateData, userId) => {
@@ -60,8 +67,11 @@ const updateWard = async (id, updateData, userId) => {
   const updateValues = [];
 
   if (wardName !== undefined) {
+    if (typeof wardName !== 'string' || !wardName.trim()) {
+      throw new Error('wardName cannot be empty');
+    }
     fieldsToUpdate.push('wardName = ?');
-    updateValues.push(wardName);
+    updateValues.push(wardName.trim());
   }
 
   if (wardType !== undefined) {
@@ -80,13 +90,17 @@ const updateWard = async (id, updateData, userId) => {
   }
 
   if (minBedThreshold !== undefined) {
+    const parsedThreshold = Number(minBedThreshold);
+    if (minBedThreshold === null || minBedThreshold === '' || Number.isNaN(parsedThreshold) || parsedThreshold < 0) {
+      throw new Error('Invalid minBedThreshold: must be a non-negative number');
+    }
     fieldsToUpdate.push('minBedThreshold = ?');
-    updateValues.push(minBedThreshold);
+    updateValues.push(parsedThreshold);
   }
 
   if (floorLocation !== undefined) {
     fieldsToUpdate.push('floorLocation = ?');
-    updateValues.push(floorLocation);
+    updateValues.push(floorLocation ? String(floorLocation).trim() : null);
   }
 
   if (status !== undefined) {
@@ -108,7 +122,7 @@ const updateWard = async (id, updateData, userId) => {
   updateValues.push(id);
 
   await wardModel.updateWard(updateSql, updateValues);
-  return await wardModel.findWardById(id);
+  return await getWardById(id);
 };
 
 const deleteWard = async (id) => {
@@ -125,6 +139,11 @@ const deleteWard = async (id) => {
     throw new Error('Cannot delete ward. There are beds assigned to this ward. Please remove or reassign the beds first.');
   }
 
+  const hasHistoricalRecords = await wardModel.findHistoricalReferencesInWard(id);
+  if (hasHistoricalRecords) {
+    throw new Error('Cannot delete ward because it has historical admission or transfer records. Set status to inactive instead.');
+  }
+
   await wardModel.deleteWardById(id);
 };
 
@@ -135,23 +154,27 @@ const getAllDepartments = async () => {
 };
 
 const createDepartment = async (departmentName, adminId) => {
-  if (!departmentName) throw new Error('Department name is required');
+  if (typeof departmentName !== 'string' || !departmentName.trim()) {
+    throw new Error('Department name is required');
+  }
   
-  const newId = await wardModel.insertDepartment([departmentName, adminId, adminId]);
+  const newId = await wardModel.insertDepartment([departmentName.trim(), adminId, adminId]);
   const depts = await wardModel.findAllDepartments();
   return depts.find(d => d.id === newId);
 };
 
 const updateDepartment = async (id, departmentName, adminId) => {
-  if (!departmentName) throw new Error('Department name is required');
+  if (typeof departmentName !== 'string' || !departmentName.trim()) {
+    throw new Error('Department name is required');
+  }
 
   const updateSql = 'UPDATE department SET departmentName = ?, updatedBy = ? WHERE id = ?';
-  const affected = await wardModel.updateDepartmentById(updateSql, [departmentName, adminId, id]);
+  const affected = await wardModel.updateDepartmentById(updateSql, [departmentName.trim(), adminId, id]);
   
   if (affected === 0) throw new Error('Department not found');
   
   const depts = await wardModel.findAllDepartments();
-  return depts.find(d => parseInt(d.id) === parseInt(id));
+  return depts.find(d => parseInt(d.id, 10) === parseInt(id, 10));
 };
 
 const deleteDepartment = async (id) => {

@@ -78,9 +78,11 @@ const getSectionById = async (req, res) => {
 // This handler creates a new section (POST /api/sections)
 const createSection = async (req, res) => {
   try {
+    const requestBody = req.body || {};
+
     // Ward Admins can only create sections in their own assigned ward
     if (req.user && req.user.role === ROLES.WARD_ADMIN) {
-      if (!req.user.assignedWardId || Number(req.body.wardId) !== Number(req.user.assignedWardId)) {
+      if (!req.user.assignedWardId || Number(requestBody.wardId) !== Number(req.user.assignedWardId)) {
         return res.status(403).json({ 
           message: 'Access denied. You can only create sections in your assigned ward.' 
         });
@@ -88,7 +90,7 @@ const createSection = async (req, res) => {
     }
 
     const userId = req.user.id;
-    const newSection = await sectionService.createSection(req.body, userId);
+    const newSection = await sectionService.createSection(requestBody, userId);
 
     return res.status(201).json({
       message: 'Section created successfully',
@@ -130,7 +132,7 @@ const updateSection = async (req, res) => {
       }
     }
 
-    const updatedSection = await sectionService.updateSection(sectionId, req.body, userId);
+    const updatedSection = await sectionService.updateSection(sectionId, req.body || {}, userId);
 
     return res.status(200).json({
       message: 'Section updated successfully',

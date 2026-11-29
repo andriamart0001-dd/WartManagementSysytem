@@ -22,7 +22,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { ROLES } from '../../constants';
+import { ROLES, GENDER } from '../../constants';
 
 // Shared UI Components
 import PageHeader from '../../components/ui/PageHeader';
@@ -73,7 +73,7 @@ const PatientHistoryPage = () => {
   const [editFormData, setEditFormData] = useState({
     fullName: '',
     dateOfBirth: '',
-    gender: 'Male',
+    gender: GENDER[0],
     patientNIC: '',
     isMinor: false,
     guardianName: '',
@@ -99,12 +99,15 @@ const PatientHistoryPage = () => {
       setActiveAdmission(data.activeAdmission || null);
       setAdmissionList(Array.isArray(data.admissions) ? data.admissions : []);
 
-      // Pre-fill the edit form with current patient data
+      // Pre-fill the edit form with current patient data (normalize gender to lowercase enum)
       if (data.patient) {
+        const normalizedGender = data.patient.gender
+          ? data.patient.gender.toLowerCase()
+          : GENDER[0];
         setEditFormData({
           fullName: data.patient.fullName || '',
           dateOfBirth: data.patient.dateOfBirth ? data.patient.dateOfBirth.substring(0, 10) : '',
-          gender: data.patient.gender || 'Male',
+          gender: GENDER.includes(normalizedGender) ? normalizedGender : GENDER[0],
           patientNIC: data.patient.patientNIC || '',
           isMinor: Boolean(data.patient.isMinor),
           guardianName: data.patient.guardianName || '',
@@ -199,15 +202,33 @@ const PatientHistoryPage = () => {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Edit Patient Form Handling
-  // ---------------------------------------------------------------------------
+  // Helper to check if a patient is under 16 (matching backend minor policy)
+  const checkIsMinorByDOB = (dobString) => {
+    if (!dobString) return false;
+    const birthDate = new Date(dobString);
+    if (Number.isNaN(birthDate.getTime())) return false;
+    const today = new Date();
+    let computedAge = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      computedAge--;
+    }
+    return computedAge < 16;
+  };
+
+  // Keep edit modal minor flag aligned automatically with dateOfBirth (< 16)
   const handleEditInputChange = (event) => {
     const { name, value, type, checked } = event.target;
-    setEditFormData((previousData) => ({
-      ...previousData,
-      [name]: type === 'checkbox' ? checked : value
-    }));
+    setEditFormData((previousData) => {
+      const updated = {
+        ...previousData,
+        [name]: type === 'checkbox' ? checked : value
+      };
+      if (name === 'dateOfBirth') {
+        updated.isMinor = checkIsMinorByDOB(value);
+      }
+      return updated;
+    });
   };
 
   const handleEditSubmit = async (event) => {
@@ -231,10 +252,34 @@ const PatientHistoryPage = () => {
   };
 
   // ---------------------------------------------------------------------------
-  // Print Handler
+  // Print Handler (Preloads any unexpanded vitals so print view is complete)
   // ---------------------------------------------------------------------------
-  const handlePrintRecord = () => {
-    window.print();
+  const handlePrintRecord = async () => {
+    const unloadedAdmissions = admissionList.filter((adm) => !vitalsMap[adm.admissionId]);
+    if (unloadedAdmissions.length > 0) {
+      try {
+        const fetchedResults = await Promise.allSettled(
+          unloadedAdmissions.map((adm) => axiosInstance.get(`/admissions/${adm.admissionId}/vitals`))
+        );
+        const updatedMap = { ...vitalsMap };
+        for (let i = 0; i < unloadedAdmissions.length; i++) {
+          const admId = unloadedAdmissions[i].admissionId;
+          const res = fetchedResults[i];
+          if (res.status === 'fulfilled') {
+            updatedMap[admId] = Array.isArray(res.value.data.vitals) ? res.value.data.vitals : [];
+          } else {
+            updatedMap[admId] = [];
+          }
+        }
+        setVitalsMap(updatedMap);
+      } catch (err) {
+        console.error('Error preloading vitals before printing:', err);
+      }
+    }
+    // Wait briefly for React state render before opening print dialog
+    setTimeout(() => {
+      window.print();
+    }, 100);
   };
 
   // ---------------------------------------------------------------------------
@@ -620,7 +665,7 @@ const PatientHistoryPage = () => {
                                       {vitalRow.bloodPressure || 'N/A'}
                                     </td>
                                     <td style={{ padding: '8px 12px', fontWeight: 600, color: '#0f172a' }}>
-                                      {vitalRow.pulse ? `${vitalRow.pulse} bpm` : 'N/A'}
+                                      {vitalRow.pulse !== null && vitalRow.pulse !== undefined ? `${vitalRow.pulse} bpm` : 'N/A'}
                                     </td>
                                     <td style={{ padding: '8px 12px', color: '#64748b' }}>
                                       {vitalRow.recordedByName || 'Staff'}
@@ -875,26 +920,26 @@ const PatientHistoryPage = () => {
                     onChange={handleEditInputChange}
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                   >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
                   </select>
                 </div>
               </div>
 
-              {/* Is Minor Checkbox */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 0' }}>
-                <input
-                  type="checkbox"
-                  id="isMinorCheckbox"
-                  name="isMinor"
-                  checked={editFormData.isMinor}
-                  onChange={handleEditInputChange}
-                  style={{ width: '16px', height: '16px' }}
-                />
-                <label htmlFor="isMinorCheckbox" style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b', cursor: 'pointer' }}>
-                  This patient is a minor / child (under 18)
-                </label>
+              {/* Automatic Minor Indicator (Matches Backend Under-16 Policy) */}
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                backgroundColor: editFormData.isMinor ? '#fef3c7' : '#f0fdf4',
+                border: `1px solid ${editFormData.isMinor ? '#fde68a' : '#bbf7d0'}`,
+                color: editFormData.isMinor ? '#92400e' : '#166534',
+                fontSize: '13px',
+                fontWeight: 600
+              }}>
+                {editFormData.isMinor
+                  ? '👶 Patient is under 16 years old (Minor) — Guardian Name & NIC are required.'
+                  : '🧑 Patient is 16 years or older (Adult) — Patient NIC is required.'}
               </div>
 
               {/* Conditional NIC or Guardian Fields */}

@@ -8,12 +8,15 @@ const { ROLES } = require('../../constants');
 
 const getDashboardSummary = async (currentUser = null) => {
   // Sync alerts first so they reflect the latest reality in DB
-  await shortageAlertService.syncShortages();
+  await shortageAlertService.syncShortages(currentUser?.id || null);
 
-  // If the logged-in user is a Ward Admin, scope all statistics to their assigned ward
+  // If the logged-in user is a Ward Admin or Nurse, require an assigned ward and scope statistics to it
   let targetWardId = null;
-  if (currentUser && currentUser.role === ROLES.WARD_ADMIN) {
-    targetWardId = currentUser.assignedWardId || null;
+  if (currentUser && (currentUser.role === ROLES.WARD_ADMIN || currentUser.role === ROLES.NURSE)) {
+    if (!currentUser.assignedWardId) {
+      throw new Error('Access denied. You do not have an assigned ward.');
+    }
+    targetWardId = currentUser.assignedWardId;
   }
 
   const totalActiveAdmissions = await dashboardModel.countActiveAdmissions(targetWardId);
@@ -43,9 +46,9 @@ const getDashboardSummary = async (currentUser = null) => {
 };
 
 // This function gathers all hospital-wide metrics needed for the Admin System Report page
-const getSystemReport = async () => {
+const getSystemReport = async (currentUser = null) => {
   // Step 1: Sync shortage alerts first so the report shows accurate current alerts
-  await shortageAlertService.syncShortages();
+  await shortageAlertService.syncShortages(currentUser?.id || null);
 
   // Step 2: Fetch overall counts across the whole hospital
   const totalUsers = await dashboardModel.countTotalUsers(null);

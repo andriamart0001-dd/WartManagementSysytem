@@ -242,7 +242,39 @@ async function runReset() {
       { ward: 'Pediatric Care Ward', sec: 'Infants Nursery', num: 'PED-05', status: 'available' },
       { ward: 'Pediatric Care Ward', sec: null, num: 'PED-06', status: 'available' },
       { ward: 'Pediatric Care Ward', sec: null, num: 'PED-07', status: 'available' },
-      { ward: 'Pediatric Care Ward', sec: null, num: 'PED-08', status: 'available' }
+      { ward: 'Pediatric Care Ward', sec: null, num: 'PED-08', status: 'available' },
+
+      // Surgical Recovery Ward beds (8 total: 8 available)
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-01', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-02', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-03', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-04', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-05', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-06', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-07', status: 'available' },
+      { ward: 'Surgical Recovery Ward', sec: null, num: 'SR-08', status: 'available' },
+
+      // Emergency Unit beds (10 total: 10 available)
+      { ward: 'Emergency Unit', sec: null, num: 'EM-01', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-02', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-03', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-04', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-05', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-06', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-07', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-08', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-09', status: 'available' },
+      { ward: 'Emergency Unit', sec: null, num: 'EM-10', status: 'available' },
+
+      // Maternity Ward beds (8 total: 8 available)
+      { ward: 'Maternity Ward', sec: null, num: 'MT-01', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-02', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-03', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-04', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-05', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-06', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-07', status: 'available' },
+      { ward: 'Maternity Ward', sec: null, num: 'MT-08', status: 'available' }
     ];
 
     for (const b of bedPlan) {

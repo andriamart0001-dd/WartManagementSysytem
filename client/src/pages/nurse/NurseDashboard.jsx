@@ -63,6 +63,10 @@ const NurseDashboard = () => {
           ? admissionsRes.value.data.admissions
           : (Array.isArray(admissionsRes.value.data) ? admissionsRes.value.data : []);
         setAdmissions(admissionList);
+      } else {
+        console.error('Failed to load active patients:', admissionsRes.reason);
+        addToast('Failed to load active patients', 'error');
+        setAdmissions([]);
       }
 
       if (pendingRes.status === 'fulfilled') {

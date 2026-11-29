@@ -11,41 +11,62 @@ import { Html5QrcodeScanner } from 'html5-qrcode';
 
 const QRScannerModal = ({ isOpen, onClose, onScanSuccess }) => {
   const scannerRef = useRef(null);
+  const onScanSuccessRef = useRef(onScanSuccess);
+  const lastScannedTextRef = useRef('');
+  const lastScannedTimeRef = useRef(0);
   const [error, setError] = useState('');
+
+  // Keep latest callback without forcing camera re-initialization
+  useEffect(() => {
+    onScanSuccessRef.current = onScanSuccess;
+  }, [onScanSuccess]);
 
   useEffect(() => {
     if (isOpen) {
-      // Clear previous error
+      // Clear previous error and scan debounce state
       setError('');
-      
+      lastScannedTextRef.current = '';
+      lastScannedTimeRef.current = 0;
+      let isCleanedUp = false;
+
       // Initialize the scanner
       const scanner = new Html5QrcodeScanner(
-        "qr-reader",
+        'qr-reader',
         { fps: 10, qrbox: { width: 250, height: 250 } },
         false
       );
 
-      const handleSuccess = (decodedText, decodedResult) => {
-        // Stop scanning after success
-        scanner.clear();
-        onScanSuccess(decodedText);
+      const handleSuccess = (decodedText) => {
+        const now = Date.now();
+        // Prevent duplicate toast spam for the exact same invalid QR within 2 seconds
+        if (decodedText === lastScannedTextRef.current && now - lastScannedTimeRef.current < 2000) {
+          return;
+        }
+        lastScannedTextRef.current = decodedText;
+        lastScannedTimeRef.current = now;
+
+        // Let the parent handle navigation/closing; cleanup clears the camera on close
+        if (onScanSuccessRef.current) {
+          onScanSuccessRef.current(decodedText);
+        }
       };
 
-      const handleError = (err) => {
-        // We can optionally ignore typical frame errors to prevent console spam
-        // console.warn(err);
+      const handleError = () => {
+        // Ignore routine per-frame scan misses
       };
 
       scanner.render(handleSuccess, handleError);
       scannerRef.current = scanner;
 
       return () => {
-        if (scannerRef.current) {
-          scannerRef.current.clear().catch(console.error);
+        if (!isCleanedUp && scannerRef.current) {
+          isCleanedUp = true;
+          scannerRef.current.clear().catch(() => {});
+          scannerRef.current = null;
         }
       };
     }
-  }, [isOpen, onScanSuccess]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

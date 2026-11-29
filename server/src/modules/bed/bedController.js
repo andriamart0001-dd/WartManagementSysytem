@@ -42,16 +42,18 @@ const getBeds = async (req, res) => {
 // Create a new bed, ensuring Ward Admins only create beds in their own ward
 const createBed = async (req, res) => {
   try {
+    const requestBody = req.body || {};
+
     // Ward Admins cannot create beds in other wards
     if (req.user && req.user.role === ROLES.WARD_ADMIN) {
-      if (!req.user.assignedWardId || Number(req.body.wardId) !== Number(req.user.assignedWardId)) {
+      if (!req.user.assignedWardId || Number(requestBody.wardId) !== Number(req.user.assignedWardId)) {
         return res.status(403).json({ 
           message: 'Access denied. You can only create beds in your assigned ward.' 
         });
       }
     }
 
-    const bed = await bedService.createBed(req.body, req.user.id);
+    const bed = await bedService.createBed(requestBody, req.user.id);
     return res.status(201).json({
       message: 'Bed created successfully',
       bed
@@ -69,8 +71,15 @@ const createBed = async (req, res) => {
 // Update bed status (e.g. mark for maintenance)
 const updateBedStatus = async (req, res) => {
   try {
-    // Ward Admins can only update status of beds in their own assigned ward
-    if (req.user && req.user.role === ROLES.WARD_ADMIN) {
+    const requestBody = req.body || {};
+
+    // Ward Admins and Nurses can only update status of beds in their own assigned ward
+    if (req.user && (req.user.role === ROLES.WARD_ADMIN || req.user.role === ROLES.NURSE)) {
+      if (!req.user.assignedWardId) {
+        return res.status(403).json({
+          message: 'Access denied. You do not have an assigned ward.'
+        });
+      }
       const existingBed = await bedService.getBedById(req.params.id);
       if (!existingBed) {
         return res.status(404).json({ message: 'Bed not found' });
@@ -82,14 +91,18 @@ const updateBedStatus = async (req, res) => {
       }
     }
 
-    const bed = await bedService.updateBedStatus(req.params.id, req.body.status, req.user.id);
+    const bed = await bedService.updateBedStatus(req.params.id, requestBody.status, req.user.id);
     return res.status(200).json({
       message: 'Bed status updated successfully',
       bed
     });
   } catch (error) {
     if (error.message === 'Bed not found') return res.status(404).json({ message: error.message });
-    if (error.message.includes('required') || error.message.includes('Invalid status')) {
+    if (
+      error.message.includes('required') ||
+      error.message.includes('Invalid status') ||
+      error.message.includes('Cannot')
+    ) {
       return res.status(400).json({ message: error.message });
     }
     console.error('Update bed status error:', error);
@@ -100,6 +113,8 @@ const updateBedStatus = async (req, res) => {
 // Update bed details (number, section, or status)
 const updateBed = async (req, res) => {
   try {
+    const requestBody = req.body || {};
+
     // Ward Admins can only edit beds in their own assigned ward
     if (req.user && req.user.role === ROLES.WARD_ADMIN) {
       const existingBed = await bedService.getBedById(req.params.id);
@@ -112,14 +127,14 @@ const updateBed = async (req, res) => {
         });
       }
       // Ward Admins cannot reassign a bed to another ward
-      if (req.body.wardId && Number(req.body.wardId) !== Number(req.user.assignedWardId)) {
+      if (requestBody.wardId && Number(requestBody.wardId) !== Number(req.user.assignedWardId)) {
         return res.status(403).json({ 
           message: 'Access denied. You cannot reassign a bed to another ward.' 
         });
       }
     }
 
-    const bed = await bedService.updateBed(req.params.id, req.body, req.user.id);
+    const bed = await bedService.updateBed(req.params.id, requestBody, req.user.id);
     return res.status(200).json({
       message: 'Bed updated successfully',
       bed
@@ -132,7 +147,8 @@ const updateBed = async (req, res) => {
       error.message.includes('required') || 
       error.message.includes('Invalid status') || 
       error.message.includes('already exists') ||
-      error.message.includes('Section not found')
+      error.message.includes('Section not found') ||
+      error.message.includes('Cannot')
     ) {
       return res.status(400).json({ message: error.message });
     }

@@ -329,7 +329,7 @@ const PatientRegistrationPage = () => {
           <button
             type="button"
             className="cancelBtn no-bg"
-            onClick={() => navigate(returnTo === 'admit' ? '/staff/admit' : '/admin/patients')}
+            onClick={() => navigate(returnTo === 'admit' ? admitPath : '/admin/patients')}
             disabled={isSubmitting}
             style={{ padding: '10px 16px', cursor: 'pointer', border: '1px solid #cbd5e1', borderRadius: '8px' }}
           >

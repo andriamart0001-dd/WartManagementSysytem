@@ -3,7 +3,7 @@
 // =============================================================================
 
 const db = require('../../config/db');
-const { ADMISSION_STATUS } = require('../../constants');
+const { ADMISSION_STATUS, BED_STATUS } = require('../../constants');
 
 // This function retrieves all beds, optionally filtered by wardId.
 // It joins the ward table for the ward name, the section table for the section name,
@@ -121,10 +121,46 @@ const transactionCreateBed = async (wardId, bedNumber, bedStatus, sectionId, use
   }
 };
 
-const updateBedStatusById = async (id, status, userId) => {
-  const sql = 'UPDATE bed SET bedStatus = ?, updatedBy = ? WHERE id = ?';
-  const [result] = await db.query(sql, [status, userId, id]);
-  return result.affectedRows;
+// Safely update only a bed's status (prevents overwriting occupied beds or faking occupancy)
+const transactionUpdateBedStatus = async (id, status, userId) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    // Lock the bed row first
+    const [bedRows] = await connection.query('SELECT id, bedStatus FROM bed WHERE id = ? FOR UPDATE', [id]);
+    if (bedRows.length === 0) {
+      throw new Error('Bed not found');
+    }
+
+    // Check if a currently admitted patient is assigned to this bed
+    const [activeOccupant] = await connection.query(
+      'SELECT id FROM patientAdmission WHERE bedId = ? AND status = ? LIMIT 1',
+      [id, ADMISSION_STATUS.ADMITTED]
+    );
+    const isCurrentlyOccupied = activeOccupant.length > 0;
+
+    if (isCurrentlyOccupied && status !== BED_STATUS.OCCUPIED) {
+      throw new Error('Cannot change bed status while a patient is currently admitted on this bed');
+    }
+
+    if (!isCurrentlyOccupied && status === BED_STATUS.OCCUPIED) {
+      throw new Error('Cannot mark an empty bed as occupied manually. Please admit a patient instead.');
+    }
+
+    await connection.query(
+      'UPDATE bed SET bedStatus = ?, updatedBy = ? WHERE id = ?',
+      [status, userId, id]
+    );
+
+    await connection.commit();
+    return true;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 };
 
 const transactionUpdateBed = async (id, wardId, bedNumber, bedStatus, sectionId, userId) => {
@@ -132,12 +168,30 @@ const transactionUpdateBed = async (id, wardId, bedNumber, bedStatus, sectionId,
   try {
     await connection.beginTransaction();
 
-    const [existing] = await connection.query('SELECT * FROM bed WHERE id = ?', [id]);
+    const [existing] = await connection.query('SELECT * FROM bed WHERE id = ? FOR UPDATE', [id]);
     if (existing.length === 0) throw new Error('Bed not found');
     const oldBed = existing[0];
 
+    // Check if an admitted patient is currently occupying this bed
+    const [activeOccupant] = await connection.query(
+      'SELECT id FROM patientAdmission WHERE bedId = ? AND status = ? LIMIT 1',
+      [id, ADMISSION_STATUS.ADMITTED]
+    );
+    const isCurrentlyOccupied = activeOccupant.length > 0;
+
+    const isChangingWard = Number(wardId) !== Number(oldBed.wardId);
+    if (isCurrentlyOccupied && isChangingWard) {
+      throw new Error('Cannot move an occupied bed to another ward while a patient is admitted on it');
+    }
+    if (isCurrentlyOccupied && bedStatus !== BED_STATUS.OCCUPIED) {
+      throw new Error('Cannot change bed status away from occupied while a patient is admitted on this bed');
+    }
+    if (!isCurrentlyOccupied && bedStatus === BED_STATUS.OCCUPIED) {
+      throw new Error('Cannot mark an empty bed as occupied manually. Please admit a patient instead.');
+    }
+
     // If ward changed, check if new ward exists
-    if (wardId !== oldBed.wardId) {
+    if (isChangingWard) {
       const [wardRows] = await connection.query('SELECT id FROM ward WHERE id = ? FOR UPDATE', [wardId]);
       if (wardRows.length === 0) throw new Error('New Ward not found');
     }
@@ -154,7 +208,7 @@ const transactionUpdateBed = async (id, wardId, bedNumber, bedStatus, sectionId,
     }
 
     // Check if new bedNumber conflicts
-    if (wardId !== oldBed.wardId || bedNumber !== oldBed.bedNumber) {
+    if (isChangingWard || bedNumber !== oldBed.bedNumber) {
       const [conflict] = await connection.query(
         'SELECT id FROM bed WHERE wardId = ? AND bedNumber = ? AND id != ?',
         [wardId, bedNumber, id]
@@ -169,7 +223,7 @@ const transactionUpdateBed = async (id, wardId, bedNumber, bedStatus, sectionId,
     );
 
     // If ward changed, update totalBeds
-    if (wardId !== oldBed.wardId) {
+    if (isChangingWard) {
       await connection.query('UPDATE ward SET totalBeds = totalBeds - 1 WHERE id = ?', [oldBed.wardId]);
       await connection.query('UPDATE ward SET totalBeds = totalBeds + 1 WHERE id = ?', [wardId]);
     }
@@ -188,6 +242,6 @@ module.exports = {
   findAllBeds,
   findBedById,
   transactionCreateBed,
-  updateBedStatusById,
+  transactionUpdateBedStatus,
   transactionUpdateBed
 };

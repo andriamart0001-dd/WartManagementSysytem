@@ -88,10 +88,18 @@ const EditWardPage = () => {
     setFormData((prev) => ({ ...prev, [id]: value }));
   };
 
+  // Validate and submit updated ward details to backend
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const parsedThreshold = parseInt(formData.minBedThreshold, 10);
+
     if (!formData.name.trim() || !formData.departmentId) {
       setError('Ward Name and Department are required.');
+      return;
+    }
+
+    if (Number.isNaN(parsedThreshold) || parsedThreshold < 0) {
+      setError('Minimum Bed Threshold must be 0 or higher.');
       return;
     }
 
@@ -99,11 +107,12 @@ const EditWardPage = () => {
     setError('');
 
     try {
+      // Backend expects wardName and wardType keys
       const payload = { 
-        name: formData.name, 
-        type: formData.type, 
+        wardName: formData.name.trim(), 
+        wardType: formData.type, 
         departmentId: parseInt(formData.departmentId, 10),
-        minBedThreshold: parseInt(formData.minBedThreshold, 10)
+        minBedThreshold: parsedThreshold
       };
 
       await axiosInstance.put(`/wards/${id}`, payload);

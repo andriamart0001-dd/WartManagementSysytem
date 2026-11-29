@@ -67,8 +67,16 @@ const AddEquipmentPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const parsedQty = parseInt(formData.availableQuantity, 10);
+    const parsedThreshold = parseInt(formData.minQuantityThreshold, 10);
+
     if (!formData.name.trim() || !formData.wardId) {
       setError('Equipment Name and Ward are required.');
+      return;
+    }
+
+    if (Number.isNaN(parsedQty) || parsedQty < 0 || Number.isNaN(parsedThreshold) || parsedThreshold < 0) {
+      setError('Quantity and Minimum Threshold must be valid numbers (0 or higher).');
       return;
     }
 
@@ -77,10 +85,10 @@ const AddEquipmentPage = () => {
 
     try {
       const payload = { 
-        name: formData.name, 
+        name: formData.name.trim(), 
         wardId: parseInt(formData.wardId, 10),
-        availableQuantity: parseInt(formData.availableQuantity, 10),
-        minQuantityThreshold: parseInt(formData.minQuantityThreshold, 10)
+        availableQuantity: parsedQty,
+        minQuantityThreshold: parsedThreshold
       };
 
       await axiosInstance.post('/equipment', payload);
@@ -146,7 +154,8 @@ const AddEquipmentPage = () => {
           label="Available Quantity" 
           value={formData.availableQuantity} 
           onChange={handleChange} 
-          required 
+          required
+          min="0"
           disabled={isSubmitting}
         />
         <FormField 
@@ -155,7 +164,8 @@ const AddEquipmentPage = () => {
           label="Minimum Safe Threshold (Triggers Alert)" 
           value={formData.minQuantityThreshold} 
           onChange={handleChange} 
-          required 
+          required
+          min="0"
           disabled={isSubmitting}
         />
 

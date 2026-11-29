@@ -71,9 +71,10 @@ npm run dev
 
 ## 👥 Roles
 
-| Role       | Access Level                          |
-|------------|---------------------------------------|
-| `admin`    | Full system access                    |
-| `wardAdmin`| Manage assigned ward, staff, beds     |
-| `staff`    | Admit, transfer, discharge patients   |
-| `doctor`   | View patients and log vitals          |
+| Role              | Access Level                                                  |
+|-------------------|---------------------------------------------------------------|
+| `admin`           | Full system access, users, wards, departments, hospitals, reports |
+| `wardAdmin`       | Manage assigned ward beds, sections, equipment, and requests  |
+| `admissionDoctor` | Register patients, admit patients, lookup, and transfer workflows |
+| `nurse`           | Log vitals, transfers, bed status, equipment maintenance, and discharge review for assigned ward |
+| `doctor`          | View patients, log vitals, and submit discharge requests      |

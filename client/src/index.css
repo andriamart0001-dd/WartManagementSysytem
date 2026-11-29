@@ -1845,10 +1845,58 @@ a.dash-card, a.dash-card:visited, a.dash-card:hover, a.dash-card:active {
   overflow-y: auto;
 }
 
-/* Preserve full mobile slide-over sidebar height between top (64px) and bottom (0) */
+/* Preserve full mobile slide-over sidebar height and keep mobile navbar within 390px */
 @media (max-width: 768px) {
   .sidebar {
     height: auto;
+  }
+
+  .navbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .navbar-left {
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .brand-container {
+    min-width: 0;
+  }
+
+  .brand-logo {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .brand-text {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .navbar-right,
+  .user-profile-summary {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .user-text-info {
+    display: none;
+  }
+
+  .navbar .action-btn {
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+  }
+
+  .logout-button {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 }
 
@@ -1859,5 +1907,99 @@ a.dash-card, a.dash-card:visited, a.dash-card:hover, a.dash-card:active {
   .content-area {
     height: auto !important;
     overflow: visible !important;
+  }
+}
+
+
+/* =============================================================================
+   12. SHARED MODAL OVERLAYS & QR LABEL PRINT FIX
+   ============================================================================= */
+/* Defines shared CSS variables and modal classes used by ClinicalRequestsPage
+   and UserManagementPage so review/reset dialogs open as centered popups. */
+
+:root {
+  --text-secondary: var(--text-muted);
+  --border-color: var(--border);
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(15, 23, 42, 0.55);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-box,
+.modal-content {
+  background-color: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e2e8f0;
+}
+
+.modal-box {
+  padding: 24px;
+}
+
+.modal-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-body {
+  padding: 20px 22px;
+}
+
+.modal-footer {
+  padding: 14px 22px 18px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.modal-close-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: #64748b;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.modal-close-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Ensure QRPrintModal prints a clean white label over any underlying page */
+@media print {
+  .qr-print-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    background-color: #ffffff !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding-top: 32px !important;
+    z-index: 99999 !important;
+  }
+
+  .qr-print-modal-dialog {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
   }
 }

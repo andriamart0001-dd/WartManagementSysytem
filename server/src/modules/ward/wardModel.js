@@ -3,28 +3,42 @@
 // =============================================================================
 
 const db = require('../../config/db');
+const { BED_STATUS } = require('../../constants');
 
 // --- Wards ---
 
+// Fetch all wards along with department name and current count of available beds
 const findAllWards = async () => {
   const sql = `
-    SELECT w.*, d.departmentName 
+    SELECT
+      w.*,
+      d.departmentName,
+      COUNT(CASE WHEN b.bedStatus = ? THEN 1 END) AS availableBeds
     FROM ward w
     JOIN department d ON w.departmentId = d.id
+    LEFT JOIN bed b ON w.id = b.wardId
+    GROUP BY w.id, d.departmentName
     ORDER BY w.wardName ASC
   `;
-  const [rows] = await db.query(sql);
+  const [rows] = await db.query(sql, [BED_STATUS.AVAILABLE]);
   return rows;
 };
 
+// Fetch a single ward by ID along with department name and current available beds count
 const findWardById = async (id) => {
   const sql = `
-    SELECT w.*, d.departmentName 
+    SELECT
+      w.*,
+      d.departmentName,
+      COUNT(CASE WHEN b.bedStatus = ? THEN 1 END) AS availableBeds
     FROM ward w
     JOIN department d ON w.departmentId = d.id
-    WHERE w.id = ? LIMIT 1
+    LEFT JOIN bed b ON w.id = b.wardId
+    WHERE w.id = ?
+    GROUP BY w.id, d.departmentName
+    LIMIT 1
   `;
-  const [rows] = await db.query(sql, [id]);
+  const [rows] = await db.query(sql, [BED_STATUS.AVAILABLE, id]);
   return rows.length > 0 ? rows[0] : null;
 };
 
@@ -51,6 +65,21 @@ const findBedsInWard = async (wardId) => {
   const sql = 'SELECT id FROM bed WHERE wardId = ? LIMIT 1';
   const [rows] = await db.query(sql, [wardId]);
   return rows;
+};
+
+// Check if a ward has any historical admissions or transfer references that restrict deletion
+const findHistoricalReferencesInWard = async (wardId) => {
+  const [admissionRows] = await db.query(
+    'SELECT id FROM patientAdmission WHERE wardId = ? LIMIT 1',
+    [wardId]
+  );
+  if (admissionRows.length > 0) return true;
+
+  const [transferRows] = await db.query(
+    'SELECT id FROM wardTransfer WHERE fromWardId = ? OR toWardId = ? LIMIT 1',
+    [wardId, wardId]
+  );
+  return transferRows.length > 0;
 };
 
 const deleteWardById = async (wardId) => {
@@ -104,6 +133,7 @@ module.exports = {
   updateWard,
   findActiveAdmissionsInWard,
   findBedsInWard,
+  findHistoricalReferencesInWard,
   deleteWardById,
   findAllDepartments,
   findDepartmentById,

@@ -34,6 +34,10 @@ const ForcePasswordChange = () => {
       setError('All fields are required.');
       return;
     }
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters long.');
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setError('New passwords do not match.');
       return;

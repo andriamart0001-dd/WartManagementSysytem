@@ -32,7 +32,7 @@ router.put('/:id',
 // Admin, WardAdmin, and Nurses can log maintenance
 router.post('/:id/maintenance', 
   authenticateJWT, 
-  authorizeRoles(ROLES.ADMIN, ROLES.WARD_ADMIN, ROLES.ADMISSION_DOCTOR, ROLES.NURSE), 
+  authorizeRoles(ROLES.ADMIN, ROLES.WARD_ADMIN, ROLES.NURSE), 
   equipmentController.logMaintenance
 );
 

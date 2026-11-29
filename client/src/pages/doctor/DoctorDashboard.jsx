@@ -58,6 +58,10 @@ const DoctorDashboard = () => {
           ? admissionsRes.value.data.admissions 
           : (Array.isArray(admissionsRes.value.data) ? admissionsRes.value.data : []);
         setAdmissions(list);
+      } else {
+        console.error('Failed to load active patients:', admissionsRes.reason);
+        addToast('Failed to load dashboard data', 'error');
+        setAdmissions([]);
       }
 
       if (requestsRes.status === 'fulfilled') {

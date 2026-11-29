@@ -7,10 +7,11 @@
 // =============================================================================
 
 const db = require('../../config/db');
+const { ADMISSION_STATUS, BED_STATUS, WARD_STATUS } = require('../../constants');
 
-// Retrieve all admissions matching a specific status (e.g. 'admitted')
-const findAllAdmissionsByStatus = async (status) => {
-  const sql = `
+// Retrieve all admissions matching a specific status (with optional ward scoping)
+const findAllAdmissionsByStatus = async (status, wardId = null) => {
+  let sql = `
     SELECT 
       a.*,
       p.fullName AS patientName,
@@ -29,9 +30,16 @@ const findAllAdmissionsByStatus = async (status) => {
     JOIN ward w ON a.wardId = w.id
     LEFT JOIN bed b ON a.bedId = b.id
     WHERE a.status = ?
-    ORDER BY a.admissionDate DESC
   `;
-  const [rows] = await db.query(sql, [status]);
+  const params = [status];
+
+  if (wardId) {
+    sql += ' AND a.wardId = ?';
+    params.push(wardId);
+  }
+
+  sql += ' ORDER BY a.admissionDate DESC';
+  const [rows] = await db.query(sql, params);
   return rows;
 };
 
@@ -82,13 +90,40 @@ const transactionCreateAdmission = async (admissionData, userId) => {
   try {
     await connection.beginTransaction();
 
-    // If a bed is selected, lock the bed row and verify it is available
+    // Step 1: Verify target ward exists and is currently active
+    const [wardRows] = await connection.query(
+      'SELECT id, status FROM ward WHERE id = ? FOR UPDATE',
+      [wardId]
+    );
+    if (wardRows.length === 0) {
+      throw new Error('Ward not found');
+    }
+    if (wardRows[0].status !== WARD_STATUS.ACTIVE) {
+      throw new Error('Cannot admit to an inactive ward');
+    }
+
+    // Step 2: Prevent concurrent duplicate active or transferred-out admissions for this patient
+    const [existingActive] = await connection.query(
+      'SELECT id, status FROM patientAdmission WHERE patientId = ? AND status IN (?, ?) FOR UPDATE',
+      [patientId, ADMISSION_STATUS.ADMITTED, ADMISSION_STATUS.TRANSFERRED_OUT]
+    );
+    if (existingActive.length > 0) {
+      throw new Error('Patient is currently already admitted or transferred out. Please resolve existing stay first.');
+    }
+
+    // Step 3: If a bed is selected, lock the bed row, verify it belongs to this ward, and verify it is available
     if (bedId) {
-      const [bedRows] = await connection.query('SELECT bedStatus FROM bed WHERE id = ? FOR UPDATE', [bedId]);
+      const [bedRows] = await connection.query(
+        'SELECT bedStatus, wardId FROM bed WHERE id = ? FOR UPDATE',
+        [bedId]
+      );
       if (bedRows.length === 0) {
         throw new Error('Bed not found');
       }
-      if (bedRows[0].bedStatus !== 'available') {
+      if (parseInt(bedRows[0].wardId, 10) !== parseInt(wardId, 10)) {
+        throw new Error('The selected bed does not belong to the specified ward');
+      }
+      if (bedRows[0].bedStatus !== BED_STATUS.AVAILABLE) {
         throw new Error('The selected bed is not available');
       }
     }
@@ -132,7 +167,7 @@ const transactionCreateAdmission = async (admissionData, userId) => {
     if (bedId) {
       await connection.query(
         'UPDATE bed SET bedStatus = ?, updatedBy = ? WHERE id = ?', 
-        ['occupied', userId, bedId]
+        [BED_STATUS.OCCUPIED, userId, bedId]
       );
     }
 
@@ -147,12 +182,12 @@ const transactionCreateAdmission = async (admissionData, userId) => {
 };
 
 // Update the admission record with the generated QR code Data URL
-const updateAdmissionQR = async (admissionId, qrCodeDataUrl) => {
-  const sql = 'UPDATE patientAdmission SET qrCodeData = ? WHERE id = ?';
-  await db.query(sql, [qrCodeDataUrl, admissionId]);
+const updateAdmissionQR = async (admissionId, qrCodeDataUrl, userId = null) => {
+  const sql = 'UPDATE patientAdmission SET qrCodeData = ?, updatedBy = ? WHERE id = ?';
+  await db.query(sql, [qrCodeDataUrl, userId, admissionId]);
 };
 
-// Discharge a patient: update status to 'discharged' and free up the bed
+// Discharge a patient: verify currently admitted, update status to 'discharged', and free up the bed
 const transactionDischargePatient = async (id, dischargeNotes, userId) => {
   const connection = await db.getConnection();
   try {
@@ -167,25 +202,28 @@ const transactionDischargePatient = async (id, dischargeNotes, userId) => {
     }
 
     const admission = admissionRows[0];
-    if (admission.status === 'discharged') {
+    if (admission.status === ADMISSION_STATUS.DISCHARGED) {
       throw new Error('Patient is already discharged');
+    }
+    if (admission.status !== ADMISSION_STATUS.ADMITTED) {
+      throw new Error(`Cannot discharge patient because admission status is '${admission.status}'`);
     }
 
     const dischargeDate = new Date();
     const updateSql = `
       UPDATE patientAdmission 
-      SET status = ?, dischargeDate = ?, dischargeNotes = ?, updatedBy = ? 
+      SET status = ?, dischargeDate = ?, dischargeNotes = ?, bedId = NULL, updatedBy = ? 
       WHERE id = ?
     `;
     await connection.query(updateSql, [
-      'discharged', dischargeDate, dischargeNotes || null, userId, id
+      ADMISSION_STATUS.DISCHARGED, dischargeDate, dischargeNotes || null, userId, id
     ]);
 
     // Free up the bed if one was assigned
     if (admission.bedId) {
       await connection.query(
         'UPDATE bed SET bedStatus = ?, updatedBy = ? WHERE id = ?',
-        ['available', userId, admission.bedId]
+        [BED_STATUS.AVAILABLE, userId, admission.bedId]
       );
     }
 
@@ -198,13 +236,16 @@ const transactionDischargePatient = async (id, dischargeNotes, userId) => {
   }
 };
 
-// Search admissions history with optional status and patient name/NIC filter
+// Search admissions history with optional status and patient name/NIC/Guardian NIC filter
 const searchAdmissions = async (status, search) => {
   let sql = `
     SELECT 
       a.*,
       p.fullName AS patientName,
       p.patientNIC,
+      p.isMinor,
+      p.guardianNIC,
+      p.contactNumber,
       p.dateOfBirth,
       p.gender,
       p.bloodGroup,
@@ -224,9 +265,9 @@ const searchAdmissions = async (status, search) => {
   }
 
   if (search && search.trim()) {
-    sql += ' AND (p.fullName LIKE ? OR p.patientNIC LIKE ?)';
+    sql += ' AND (p.fullName LIKE ? OR p.patientNIC LIKE ? OR p.guardianNIC LIKE ?)';
     const wildcard = `%${search.trim()}%`;
-    values.push(wildcard, wildcard);
+    values.push(wildcard, wildcard, wildcard);
   }
 
   sql += ' ORDER BY a.admissionDate DESC';
