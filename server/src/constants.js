@@ -39,6 +39,10 @@ const BED_STATUS = {
   MAINTENANCE: 'maintenance'
 };
 
+// Bed creation limits (matching database schema VARCHAR(20))
+const MAX_BULK_BEDS = 100;
+const MAX_BED_NUMBER_LENGTH = 20;
+
 // Patient admission status constants
 const ADMISSION_STATUS = {
   ADMITTED: 'admitted',
@@ -83,6 +87,8 @@ module.exports = {
   WARD_STATUS,
   WARD_TYPES,
   BED_STATUS,
+  MAX_BULK_BEDS,
+  MAX_BED_NUMBER_LENGTH,
   ADMISSION_STATUS,
   GENDER,
   BLOOD_GROUPS,

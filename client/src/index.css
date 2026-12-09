@@ -544,14 +544,17 @@ button {
   background-color: var(--status-available);
 }
 
-/* Content View Area */
+/* Content View Area — fills full remaining viewport width so scrollbar stays at right edge */
 .content-area {
   flex: 1;
-  padding: 32px;
+  min-width: 0;
+  padding: 28px 32px;
   background-color: var(--bg-main);
   overflow-y: auto;
-  max-width: 1280px; /* Fluid max-width */
-  margin: 0 auto;
+}
+
+/* Dashboard Page Wrapper — fills content width smoothly on standard and big screens */
+.dashboard-page {
   width: 100%;
 }
 
@@ -996,7 +999,7 @@ button {
 /* Compact Quick Action Cards Grid */
 .quick-actions-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
 }
 
@@ -1005,6 +1008,8 @@ button {
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
+  min-height: 76px;
+  box-sizing: border-box;
   background-color: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1081,10 +1086,9 @@ button {
 .quick-action-content p {
   font-size: 12px;
   color: var(--text-muted);
-  margin: 3px 0 0 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin: 4px 0 0 0;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .badge-counter {
@@ -1106,8 +1110,8 @@ button {
    ----------------------------------------------------------------------------- */
 .dashboard-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
   margin-bottom: 28px;
 }
 
@@ -1153,7 +1157,7 @@ button {
 /* Card Header (Title on left, icon on right) */
 .dash-card .card-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   margin-bottom: 6px;
   gap: 8px;
@@ -1166,9 +1170,8 @@ button {
   letter-spacing: 0.5px;
   color: #64748b;
   margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .dash-card .card-icon {
@@ -2002,4 +2005,174 @@ a.dash-card, a.dash-card:visited, a.dash-card:hover, a.dash-card:active {
     border: none !important;
     max-width: 100% !important;
   }
+}
+
+
+/* =============================================================================
+   13. BULK BED CREATION MODE TABS & INTERACTIVE PREVIEW CHIPS
+   ============================================================================= */
+.bulk-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 6px;
+  background-color: #f1f5f9;
+  border-radius: 10px;
+}
+
+.bulk-mode-tab {
+  flex: 1 1 120px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.bulk-mode-tab:hover {
+  color: #0f172a;
+  background-color: #e2e8f0;
+}
+
+.bulk-mode-tab.active {
+  background-color: #ffffff;
+  color: var(--primary);
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.bulk-range-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bulk-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+.bulk-preview-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+
+.bulk-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bulk-preview-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.bulk-remove-dupes-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #f87171;
+  background-color: #fef2f2;
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bulk-remove-dupes-btn:hover {
+  background-color: #fee2e2;
+}
+
+.bulk-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.bulk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 16px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bulk-chip-duplicate {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.bulk-chip-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background-color: #fecaca;
+  color: #7f1d1d;
+}
+
+.bulk-chip-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  font-weight: 700;
+}
+
+.bulk-chip-remove:hover {
+  opacity: 0.75;
+}
+
+.bulk-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.secondary-action-btn {
+  padding: 10px 16px;
+  background-color: #eff6ff;
+  color: var(--primary);
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-action-btn:hover:not(:disabled) {
+  background-color: #dbeafe;
 }

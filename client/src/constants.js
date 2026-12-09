@@ -30,6 +30,10 @@ export const BED_STATUS = {
   MAINTENANCE: 'maintenance'
 };
 
+// Bed creation limits matching backend validation and schema
+export const MAX_BULK_BEDS = 100;
+export const MAX_BED_NUMBER_LENGTH = 20;
+
 // User account status values
 export const USER_STATUS = {
   ACTIVE: 'active',

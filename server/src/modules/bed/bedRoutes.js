@@ -23,6 +23,13 @@ router.post('/',
   bedController.createBed
 );
 
+// POST /api/beds/bulk - Add multiple beds at once (Ward Admin only)
+router.post('/bulk',
+  authenticateJWT,
+  authorizeRoles(ROLES.WARD_ADMIN),
+  bedController.createBulkBeds
+);
+
 // PUT /api/beds/:id/status - Update bed status (Admin, WardAdmin, AdmissionDoctor, Nurse)
 router.put('/:id/status', 
   authenticateJWT, 

@@ -60,11 +60,63 @@ const createBed = async (req, res) => {
     });
   } catch (error) {
     if (error.message === 'Ward not found') return res.status(404).json({ message: error.message });
-    if (error.message.includes('required') || error.message.includes('already exists') || error.message.includes('Section not found')) {
+    if (
+      error.message.includes('required') ||
+      error.message.includes('Invalid') ||
+      error.message.includes('already exists') ||
+      error.message.includes('Section not found')
+    ) {
       return res.status(400).json({ message: error.message });
     }
     console.error('Create bed error:', error);
     return res.status(500).json({ message: 'Error creating bed' });
+  }
+};
+
+// Create multiple beds at once for a Ward Admin's assigned ward (all-or-nothing)
+const createBulkBeds = async (req, res) => {
+  try {
+    const requestBody = req.body || {};
+
+    // Ensure Ward Admin can only create beds in their own assigned ward
+    if (!req.user || !req.user.assignedWardId) {
+      return res.status(403).json({
+        message: 'Access denied. You do not have an assigned ward.'
+      });
+    }
+
+    if (Number(requestBody.wardId) !== Number(req.user.assignedWardId)) {
+      return res.status(403).json({
+        message: 'Access denied. You can only create beds in your assigned ward.'
+      });
+    }
+
+    const createdBeds = await bedService.createBulkBeds(requestBody, req.user.id);
+    return res.status(201).json({
+      message: `${createdBeds.length} beds created successfully`,
+      count: createdBeds.length,
+      beds: createdBeds
+    });
+  } catch (error) {
+    if (error.message === 'Ward not found') {
+      return res.status(404).json({ message: error.message });
+    }
+    if (Array.isArray(error.duplicates)) {
+      return res.status(409).json({
+        message: error.message,
+        duplicates: error.duplicates
+      });
+    }
+    if (
+      error.message.includes('required') ||
+      error.message.includes('Invalid') ||
+      error.message.includes('Cannot create more than') ||
+      error.message.includes('Section not found')
+    ) {
+      return res.status(400).json({ message: error.message });
+    }
+    console.error('Create bulk beds error:', error);
+    return res.status(500).json({ message: 'Error creating beds' });
   }
 };
 
@@ -160,6 +212,7 @@ const updateBed = async (req, res) => {
 module.exports = {
   getBeds,
   createBed,
+  createBulkBeds,
   updateBedStatus,
   updateBed
 };
